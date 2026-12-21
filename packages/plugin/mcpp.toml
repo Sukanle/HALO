@@ -1,0 +1,33 @@
+[package]
+namespace = "skl.halo"
+name = "plugin"
+version = "0.1.0"
+description = "HALO ABIX plugin adapter: binding, generation ownership and retire ordering"
+license = "Apache-2.0"
+standard = "c++23"
+
+[lib]
+path = "modules/plugin.cppm"
+
+[build]
+include_dirs = ["include"]
+sources = ["modules/*.cppm", "src/*.cpp"]
+c_standard = "c23"
+
+[dependencies]
+skl.halo.capi = { path = "../capi" }
+skl.abix.plugin = "0.7.1"
+skl.abix.utils = "0.7.1"
+skl.epcd = "0.2.1"
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.3"
+
+[targets.halo-plugin]
+kind = "lib"
+
+[modules]
+exports = ["skl.halo.plugin"]
+
+[test]
+discover = ["tests/**/*.cpp"]

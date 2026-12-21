@@ -1,0 +1,25 @@
+[package]
+namespace = "skl.halo"
+name = "capi"
+version = "0.1.0"
+description = "HALO stable C ABI shared library"
+license = "Apache-2.0"
+standard = "c++23"
+
+[build]
+cxx_runtime = { shared = "self-contained" }
+include_dirs = ["include"]
+sources = ["src/*.cpp"]
+c_standard = "c23"
+defines = ["HALO_CAPI_BUILDING=1"]
+
+[dependencies]
+skl.halo = { path = "../core" }
+
+[targets.halo-capi]
+kind = "shared"
+exports = ["halo_*"]
+windows_auto_export = true
+
+[test]
+discover = ["tests/**/*.c", "tests/**/*.cpp"]

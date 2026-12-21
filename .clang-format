@@ -1,0 +1,153 @@
+BasedOnStyle: LLVM
+
+TabWidth: 4
+PPIndentWidth: 2
+UseTab: Never
+DisableFormat: false
+MaxEmptyLinesToKeep: 10
+
+ReflowComments: Always
+SortIncludes:
+    Enabled: false
+PointerAlignment: Right
+QualifierAlignment: Left
+
+AlignAfterOpenBracket: DontAlign
+AlignArrayOfStructures: Right
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
+AlignConsecutiveBitFields: AcrossEmptyLinesAndComments
+AlignConsecutiveMacros: None
+AlignEscapedNewlines: Left
+AlignOperands: AlignAfterOperator
+AlignTrailingComments:
+    Kind: Always
+AlignConsecutiveShortCaseStatements:
+    Enabled: true
+    AcrossEmptyLines: true
+    AcrossComments: true
+    AlignCaseColons: false
+
+AllowShortBlocksOnASingleLine: Empty
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortEnumsOnASingleLine: false
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: false
+
+BreakAfterReturnType: None
+PackArguments:
+    BinPack: BinPack
+PackParameters:
+    BinPack: BinPack
+ContinuationIndentWidth: 4
+
+IndentCaseLabels: true
+MacroBlockBegin: "^(?!.*NAMESPACE)(BEGIN_.*|.*_BEGIN)$"
+MacroBlockEnd: "^(?!.*NAMESPACE)(END_.*|.*_END)$"
+IndentPPDirectives: AfterHash
+IndentWidth: 4
+IndentWrappedFunctionNames: true
+
+KeepEmptyLines:
+    AtStartOfBlock: true
+
+AllowAllArgumentsOnNextLine: true
+AllowAllParametersOfDeclarationOnNextLine: false
+AlwaysBreakBeforeMultilineStrings: true
+
+BreakStringLiterals: true
+BreakAdjacentStringLiterals: true
+BraceWrapping:
+    AfterCaseLabel: false
+    AfterClass: false
+    AfterControlStatement: Never
+    AfterEnum: false
+    AfterFunction: false
+    AfterNamespace: false
+    AfterObjCDeclaration: false
+    AfterStruct: false
+    AfterUnion: false
+    AfterExternBlock: false
+    BeforeCatch: false
+    BeforeElse: false
+    IndentBraces: false
+    SplitEmptyFunction: true
+    SplitEmptyRecord: true
+    SplitEmptyNamespace: true
+BreakBeforeBinaryOperators: NonAssignment
+BreakBeforeBraces: Custom
+BreakBeforeTernaryOperators: true
+
+BreakBinaryOperations: RespectPrecedence
+ColumnLimit: 120
+CommentPragmas: ""
+Cpp11BracedListStyle: true
+DerivePointerAlignment: false
+ExperimentalAutoDetectBinPacking: false
+PenaltyBreakBeforeFirstCallParameter: 2
+PenaltyBreakComment: 300
+PenaltyBreakString: 1000
+PenaltyExcessCharacter: 1000000
+PenaltyIndentedWhitespace: 0
+PenaltyReturnTypeOnItsOwnLine: 120
+
+SpaceAfterCStyleCast: false
+SpaceAfterLogicalNot: false
+SpaceAroundPointerQualifiers: Before
+SpaceBeforeAssignmentOperators: true
+SpaceBeforeParens: ControlStatements
+SpaceBeforeSquareBrackets: false
+SpacesInParens: Never
+SpacesInParensOptions:
+    InCStyleCasts: false
+    InConditionalStatements: false
+    InEmptyParentheses: false
+    Other: false
+SpacesBeforeTrailingComments: 3
+SpacesInContainerLiterals: false
+SpacesInSquareBrackets: false
+
+NumericLiteralCase:
+    Prefix: Upper
+    HexDigit: Upper
+    Suffix: Upper
+
+---
+Language: Cpp
+
+Standard: Latest
+
+AccessModifierOffset: -4
+SortUsingDeclarations: LexicographicNumeric
+
+AllowBreakBeforeNoexceptSpecifier: OnlyWithParen
+AllowShortCompoundRequirementOnASingleLine: true
+AllowShortLambdasOnASingleLine: All
+
+ConstructorInitializerIndentWidth: 4
+BreakConstructorInitializers: BeforeComma
+PackConstructorInitializers: BinPack
+
+BreakTemplateDeclarations: Yes
+SpacesInAngles: Never
+SpaceAfterTemplateKeyword: false
+SpaceBeforeRangeBasedForLoopColon: true
+
+FixNamespaceComments: true
+CompactNamespaces: false
+
+ForEachMacros: [foreach, Q_FOREACH, BOOST_FOREACH]
+
+IntegerLiteralSeparator:
+    Binary: 0
+    Decimal: 3
+    Hex: -1
+
+RawStringFormats:
+    - Language: Cpp
+      Delimiters:
+          - glsl
+          - vert
+          - frag
+      BasedOnStyle: LLVM

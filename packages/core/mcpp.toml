@@ -1,0 +1,32 @@
+[package]
+namespace = "skl"
+name = "halo"
+version = "0.1.0"
+description = "HALO host-managed asynchronous logging orchestrator core"
+license = "Apache-2.0"
+standard = "c++23"
+
+[lib]
+path = "modules/halo.cppm"
+
+[build]
+sources = ["modules/*.cppm", "src/*.cpp"]
+c_standard = "c23"
+
+[dependencies]
+odygrd.quill = "13.1.0"
+skl.epcd = "0.2.1"
+
+[dev-dependencies]
+mcpplibs.mtest = "0.11.3"
+
+[targets.halo]
+kind = "shared"
+exports = ["*skl*"]
+windows_auto_export = true
+
+[modules]
+exports = ["skl.halo", "skl.halo.host"]
+
+[test]
+discover = ["tests/**/*.cpp"]

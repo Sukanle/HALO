@@ -1,0 +1,20 @@
+[package]
+namespace = "skl.halo.test"
+name = "halo_plugin_a"
+version = "0.1.0"
+description = "HALO test plugin A (dynamic, logger + file sink)"
+license = "Apache-2.0"
+
+[build]
+sources = ["halo_plugin_a.c"]
+include_dirs = ["../../capi/include", "../../plugin/include"]
+c_standard = "c23"
+
+[dependencies]
+skl.abix.plugin = "0.7.1"
+
+[targets.halo_plugin_a]
+kind = "shared"
+
+[test]
+discover = ["tests/**/*.c"]

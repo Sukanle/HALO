@@ -1,0 +1,9 @@
+[workspace]
+members = [
+  "packages/core",
+  "packages/capi",
+  "packages/plugin",
+  "packages/plugins/halo_plugin_a",
+  "packages/plugins/halo_plugin_a2",
+  "packages/plugins/halo_plugin_b",
+]
