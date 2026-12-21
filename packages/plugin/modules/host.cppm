@@ -23,7 +23,7 @@ module;
 export module skl.halo.plugin:host;
 
 import std.compat;
-import skl.epcd;
+import skl.halo;
 import skl.abix.plugin;
 
 #define HALO_PLUGIN_ERROR_LIST(X)                                                                          \

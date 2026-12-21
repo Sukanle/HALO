@@ -43,4 +43,5 @@ using namespace skl::halo::host;
 
 - EPCD/ABIX 的第三方静态包在多个共享镜像中重复携带警告（Linux 可运行；Mach-O/PE 需等待 workspace per-dependency linkage 或上游 shared 链接形态）。
 - filter callback 超时后熔断，但极端挂死回调的线程终态仍依赖回调自行返回；是否允许卸载镜像由上层在超时错误上 fail-closed。
-- 尚未做 Windows/macOS 实机矩阵和 direct-Quill 对比基准；当前基准为 `scripts/bench_halo_capi.py` 的 C ABI null-sink 基线。
+- 平台验证：Linux x86_64、Windows x86_64（MSVC）与 macOS aarch64（Apple Clang）全 workspace 6 members / 9 test programs 通过。Windows 下运行 `mcpp test` 需先将 `target/x86_64-windows-msvc/<hash>/bin` 加入 `PATH`（测试可执行文件自身的 DLL 依赖在 `main` 前解析）。
+- 尚未做 direct-Quill 对比基准；当前基准为 `scripts/bench_halo_capi.py` 的 C ABI null-sink 基线。

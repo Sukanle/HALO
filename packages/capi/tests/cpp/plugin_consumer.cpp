@@ -21,6 +21,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -39,6 +40,8 @@ std::string read_file(char const *path) {
 }  // namespace
 
 int main() {
+    std::error_code directory_error;
+    std::filesystem::create_directories("/tmp/opencode", directory_error);
     char const *path = "/tmp/opencode/halo_capi_cpp_plugin.log";
     std::remove(path);
 
@@ -104,8 +107,8 @@ int main() {
     if (captured.find("err {}") == std::string::npos) return 13;
 
     // Also verify the format mismatch error survives the function table path.
-    halo_status bad = api.log(api.runtime, logger_id, HALO_LEVEL_INFO, halo_string_view{}, view(std::string{"{}"}),
-                              nullptr, 0);
+    std::string const bad_format = "{}";
+    halo_status bad = api.log(api.runtime, logger_id, HALO_LEVEL_INFO, halo_string_view{}, view(bad_format), nullptr, 0);
     if (halo_status_ok(bad) || bad.domain != HALO_ERROR_DOMAIN_ID ||
         bad.value != HALO_ERROR_INVALID_ARGUMENT) {
         return 14;

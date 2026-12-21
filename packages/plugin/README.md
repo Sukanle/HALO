@@ -25,3 +25,9 @@ Host-side adapter binding ABIX plugin graph nodes to the HALO stable C ABI.
 Plugins never import Quill or link the HALO core. They include only the HALO C
 headers, declare the HALO capability in their ABIX manifest, and receive the
 function table through `halo_plugin_init`.
+
+## 动态库与平台边界
+
+- 插件包不直接调用 `dlopen` / `LoadLibrary` / `GetProcAddress`；动态库定位、打开、符号解析、Windows UTF-8 路径转换与依赖目录搜索（`LOAD_WITH_ALTERED_SEARCH_PATH`）、卸载都由 ABIX 的 `skl.abix.plugin` / `skl.abix.loader` / `skl.abix.dll` 承担。
+- 宿主侧测试只需定位 mcpp 生成的插件产物路径（Unix `lib<name>.dylib/.so`、Windows `<name>.dll`）；运行时的平台差异不再由 HALO 插件或宿主适配层处理。
+- Windows 测试可执行文件自身的直接依赖（如 `halo-capi.dll`）由 OS 加载器在 `main` 之前解析，这不属于 ABIX 插件加载阶段；运行 `mcpp test` 前需让目标输出 `bin` 目录位于 `PATH`，或由构建/测试运行器负责复制/配置搜索路径。

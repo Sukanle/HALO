@@ -533,7 +533,38 @@ struct LoggerControl {
     std::shared_ptr<LoggerMetrics> metrics = std::make_shared<LoggerMetrics>();
     std::shared_ptr<OwnerQuotaState> quota_state;
     std::shared_ptr<EmergencyLane> emergency;
-    std::atomic<std::shared_ptr<Binding>> binding;
+
+    [[nodiscard]] std::shared_ptr<Binding> load_binding() const noexcept {
+        try {
+            std::lock_guard<std::mutex> lock{binding_mutex};
+            return binding;
+        } catch (...) {
+            return {};
+        }
+    }
+
+    void store_binding(std::shared_ptr<Binding> value) noexcept {
+        try {
+            std::lock_guard<std::mutex> lock{binding_mutex};
+            binding = std::move(value);
+        } catch (...) {
+        }
+    }
+
+    [[nodiscard]] std::shared_ptr<Binding> exchange_binding(std::shared_ptr<Binding> value) noexcept {
+        try {
+            std::lock_guard<std::mutex> lock{binding_mutex};
+            auto old = std::move(binding);
+            binding = std::move(value);
+            return old;
+        } catch (...) {
+            return {};
+        }
+    }
+
+private:
+    mutable std::mutex binding_mutex;
+    std::shared_ptr<Binding> binding;
 };
 
 struct BackendErrorCounter {
@@ -1110,7 +1141,7 @@ struct Runtime::Impl {
             if (!desc.parent.empty()) {
                 for (auto const &slot : logger_slots) {
                     if (slot.used && slot.object && slot.object->name == desc.parent) {
-                        auto parent_binding = slot.object->binding.load(std::memory_order_acquire);
+                        auto parent_binding = slot.object->load_binding();
                         if (parent_binding) {
                             std::vector<std::shared_ptr<quill::Sink>> inherited = parent_binding->sinks;
                             if (!inherited.empty()) return inherited;
@@ -1168,7 +1199,7 @@ struct Runtime::Impl {
     Status rebuild_logger_control_locked(std::shared_ptr<LoggerControl> const &control,
                                          std::vector<std::shared_ptr<quill::Sink>> new_sinks) {
         control->rebuilding.store(true, std::memory_order_release);
-        auto old = control->binding.exchange(nullptr, std::memory_order_acq_rel);
+        auto old = control->exchange_binding(nullptr);
 
         if (old && old->logger != nullptr) {
             while (old.use_count() > 1) std::this_thread::yield();
@@ -1176,11 +1207,11 @@ struct Runtime::Impl {
                 old->logger->flush_log();
                 skl::halo::detail::QuillFrontend::remove_logger_blocking(old->logger);
             } catch (quill::QuillError const &) {
-                control->binding.store(old, std::memory_order_release);
+                control->store_binding(old);
                 control->rebuilding.store(false, std::memory_order_release);
                 return halo_error(HaloError::backend_thread_forbidden);
             } catch (...) {
-                control->binding.store(old, std::memory_order_release);
+                control->store_binding(old);
                 control->rebuilding.store(false, std::memory_order_release);
                 return halo_error(HaloError::internal_error);
             }
@@ -1190,12 +1221,12 @@ struct Runtime::Impl {
         if (!new_binding) {
             if (old && old->logger != nullptr) {
                 auto restored = create_binding_locked(control, old->sinks);
-                if (restored) control->binding.store(restored.value(), std::memory_order_release);
+                if (restored) control->store_binding(restored.value());
             }
             control->rebuilding.store(false, std::memory_order_release);
             return new_binding.error();
         }
-        control->binding.store(new_binding.value(), std::memory_order_release);
+        control->store_binding(new_binding.value());
         control->rebuilding.store(false, std::memory_order_release);
         return Status::success();
     }
@@ -1272,7 +1303,7 @@ struct Runtime::Impl {
         }
         auto [index, generation] = allocated.value();
         control->id = pack_handle(KIND_LOGGER, index, generation);
-        control->binding.store(binding.value(), std::memory_order_release);
+        control->store_binding(binding.value());
 
         logger_slots[index].object = control;
         return std::static_pointer_cast<void>(control);
@@ -1347,7 +1378,7 @@ struct Runtime::Impl {
         for (auto const &logger_slot : logger_slots) {
             if (!logger_slot.used || !logger_slot.object) continue;
             auto control = logger_slot.object;
-            auto binding = control->binding.load(std::memory_order_acquire);
+            auto binding = control->load_binding();
             if (!binding) continue;
             bool uses_sink = false;
             std::vector<std::shared_ptr<quill::Sink>> replaced;
@@ -1386,7 +1417,7 @@ struct Runtime::Impl {
             auto control = slot.object;
             control->active.store(false, std::memory_order_release);
             control->threshold.store(static_cast<std::uint8_t>(Level::off), std::memory_order_release);
-            auto old = control->binding.exchange(nullptr, std::memory_order_acq_rel);
+            auto old = control->exchange_binding(nullptr);
             if (old && old->logger != nullptr) old_bindings.push_back(std::move(old));
             slot.object.reset();
             slot.used = false;
@@ -1429,7 +1460,7 @@ struct Runtime::Impl {
         // ownership check in resolve_sinks_locked().
         for (auto const &logger_slot : logger_slots) {
             if (!logger_slot.used || !logger_slot.object) continue;
-            auto binding = logger_slot.object->binding.load(std::memory_order_acquire);
+            auto binding = logger_slot.object->load_binding();
             if (!binding) continue;
             for (auto const &sink_slot : sink_slots) {
                 if (!sink_slot.used || !sink_slot.object) continue;
@@ -1500,7 +1531,7 @@ NativeLoggerPin Logger::pin() const noexcept {
     auto const control = std::static_pointer_cast<LoggerControl>(state_);
     if (!control || !control->active.load(std::memory_order_acquire)) return result;
     if (control->rebuilding.load(std::memory_order_acquire)) return result;
-    auto const binding = control->binding.load(std::memory_order_acquire);
+    auto const binding = control->load_binding();
     if (!binding || binding->logger == nullptr) return result;
     result.logger_ = binding->logger;
     result.keepalive_ = binding;
@@ -1813,7 +1844,7 @@ Status Runtime::shutdown(std::chrono::milliseconds timeout) {
             auto control = slot.object;
             control->active.store(false, std::memory_order_release);
             control->threshold.store(static_cast<std::uint8_t>(Level::off), std::memory_order_release);
-            auto old = control->binding.exchange(nullptr, std::memory_order_acq_rel);
+            auto old = control->exchange_binding(nullptr);
             if (old && old->logger != nullptr) old_bindings.push_back(std::move(old));
             controls.push_back(std::move(control));
         }
@@ -2008,7 +2039,7 @@ Status Runtime::destroy_logger(LoggerId id) {
     if (!control) return halo_error(HaloError::invalid_handle);
     control->active.store(false, std::memory_order_release);
     control->threshold.store(static_cast<std::uint8_t>(Level::off), std::memory_order_release);
-    old = control->binding.exchange(nullptr, std::memory_order_acq_rel);
+    old = control->exchange_binding(nullptr);
 
     if (old && old->logger != nullptr) {
         while (old.use_count() > 1) std::this_thread::yield();
@@ -2044,7 +2075,7 @@ Status Runtime::destroy_sink(SinkId id) {
     auto const name = slot.object->desc.name;
     for (auto const &logger_slot : impl_->logger_slots) {
         if (!logger_slot.used || !logger_slot.object) continue;
-        auto binding = logger_slot.object->binding.load(std::memory_order_acquire);
+        auto binding = logger_slot.object->load_binding();
         if (!binding) continue;
         for (auto const &sink : binding->sinks) {
             if (sink.get() == slot.object->sink.get()) {
@@ -2113,7 +2144,7 @@ Status Runtime::set_level(LoggerId id, Level level) {
     }
 
     control->threshold.store(static_cast<std::uint8_t>(level), std::memory_order_release);
-    auto binding = control->binding.load(std::memory_order_acquire);
+    auto binding = control->load_binding();
     if (binding && binding->logger != nullptr) {
         binding->logger->set_log_level(to_quill_level(level));
     }
@@ -2176,7 +2207,7 @@ Status Runtime::flush(FlushScope scope, std::chrono::milliseconds timeout) {
             }
         } else {
             for (auto const &control : controls) {
-                auto binding = control->binding.load(std::memory_order_acquire);
+                auto binding = control->load_binding();
                 if (!binding) continue;
                 for (auto const &sink : binding->sinks) {
                     for (auto const &slot : impl_->sink_slots) {
@@ -2193,7 +2224,7 @@ Status Runtime::flush(FlushScope scope, std::chrono::milliseconds timeout) {
     }
 
     for (auto const &control : controls) {
-        auto binding = control->binding.load(std::memory_order_acquire);
+        auto binding = control->load_binding();
         if (!binding || binding->logger == nullptr) continue;
         try {
             binding->logger->flush_log();

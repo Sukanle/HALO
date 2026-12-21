@@ -13,8 +13,15 @@
 #include <thread>
 #include <vector>
 
+#if defined(__APPLE__)
+#  include <mach-o/dyld.h>
+#elif defined(_WIN32)
+#  define NOMINMAX
+#  include <windows.h>
+#  undef ERROR
+#endif
+
 import std.compat;
-import skl.epcd;
 import skl.abix.plugin;
 import skl.abix.utils;
 import skl.halo.plugin;
@@ -42,16 +49,52 @@ bool contains(std::string const &text, std::string_view needle) {
     return text.find(needle) != std::string::npos;
 }
 
+fs::path executable_path() {
+#if defined(__APPLE__)
+    uint32_t size = 0;
+    _NSGetExecutablePath(nullptr, &size);
+    std::string buffer(size, '\0');
+    if (_NSGetExecutablePath(buffer.data(), &size) != 0) return fs::current_path();
+    std::error_code error;
+    auto path = fs::weakly_canonical(fs::path{buffer}, error);
+    return error ? fs::path{buffer} : path;
+#elif defined(_WIN32)
+    std::vector<char> buffer(MAX_PATH);
+    DWORD length = 0;
+    for (;;) {
+        length = GetModuleFileNameA(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+        if (length == 0) return fs::current_path();
+        if (length < buffer.size()) break;
+        buffer.resize(buffer.size() * 2);
+    }
+    return fs::path{std::string{buffer.data(), length}};
+#else
+    std::error_code error;
+    auto path = fs::read_symlink("/proc/self/exe", error);
+    return error ? fs::current_path() : path;
+#endif
+}
+
 std::string find_library(std::string_view name) {
     std::error_code error;
-    auto const exe = fs::read_symlink("/proc/self/exe", error);
-    fs::path directory = error ? fs::current_path() : exe.parent_path();
-    std::string const file = "lib" + std::string{name} + ".so";
+    fs::path directory = executable_path().parent_path();
+#if defined(_WIN32)
+    std::string const suffix = ".dll";
+#elif defined(__APPLE__)
+    std::string const suffix = ".dylib";
+#else
+    std::string const suffix = ".so";
+#endif
+    std::string const file = "lib" + std::string{name} + suffix;
+    std::string const plain = std::string{name} + suffix;
     for (int depth = 0; depth < 12 && !directory.empty(); ++depth) {
         fs::path const candidates[] = {
             directory / file,
+            directory / plain,
             directory / "lib" / file,
+            directory / "lib" / plain,
             directory / "bin" / file,
+            directory / "bin" / plain,
         };
         for (auto const &candidate : candidates) {
             if (fs::exists(candidate, error)) return candidate.string();
@@ -67,6 +110,8 @@ struct RuntimeGuard {
     halo_runtime *runtime = nullptr;
 
     RuntimeGuard() {
+        std::error_code directory_error;
+        fs::create_directories("/tmp/opencode", directory_error);
         halo_config config{};
         config.abi_version = HALO_CAPI_ABI_VERSION;
         config.struct_size = sizeof(config);
@@ -187,7 +232,8 @@ UTest case_dynamic_attach_retire{
         halo_logger_desc conflict_logger{};
         conflict_logger.abi_version = HALO_CAPI_ABI_VERSION;
         conflict_logger.struct_size = sizeof(conflict_logger);
-        conflict_logger.name = view(std::string{"plugin.alpha"});
+        std::string const conflict_name = "plugin.alpha";
+        conflict_logger.name = view(conflict_name);
         conflict_logger.sink_names = conflict_names;
         conflict_logger.sink_count = 1;
         conflict_logger.level = HALO_LEVEL_INFO;

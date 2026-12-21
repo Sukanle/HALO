@@ -21,7 +21,7 @@ module;
 
 module skl.halo.plugin;
 import std.compat;
-import skl.epcd;
+import skl.halo;
 import skl.abix.utils;
 import :host;
 import :bridge;

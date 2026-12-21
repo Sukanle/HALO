@@ -21,7 +21,7 @@ module;
 export module skl.halo:error;
 
 import std.compat;
-import skl.epcd;
+export import skl.epcd;
 
 #define HALO_ERROR_LIST(X)                                                                                 \
     X(not_initialized, 1, "HALO runtime is not initialized", ::skl::epcd::GenericCondition::not_supported) \

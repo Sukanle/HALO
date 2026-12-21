@@ -20,6 +20,23 @@
 #include <stdlib.h>
 #include <string.h>
 
+#if defined(_WIN32)
+#  include <direct.h>
+#else
+#  include <sys/stat.h>
+#  include <sys/types.h>
+#endif
+
+static void ensure_temp_dir(void) {
+#if defined(_WIN32)
+    (void)_mkdir("/tmp");
+    (void)_mkdir("/tmp/opencode");
+#else
+    (void)mkdir("/tmp", 0755);
+    (void)mkdir("/tmp/opencode", 0755);
+#endif
+}
+
 #define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1u})
 
 static char *read_file(const char *path) {
@@ -74,6 +91,7 @@ static int expect_error(halo_status status, int error_code) {
 }
 
 int main(void) {
+    ensure_temp_dir();
     const char *log_path = "/tmp/opencode/halo_capi_basic.log";
     const char *emergency_path = "/tmp/opencode/halo_capi_emergency.log";
     remove(log_path);
