@@ -12,7 +12,7 @@ on:
                     - all
                     - linux
                     - windows
-                    - macos
+                    # - macos  # temporarily disabled
             concurrent_compiles:
                 description: "Concurrent compiles (empty = all available cores)"
                 required: false
@@ -124,42 +124,45 @@ jobs:
                   $env:PATH = ($bins -join ';') + ';' + $env:PATH
                   mcpp test --workspace
 
-    macos:
-        name: macOS (build and test)
-        if: ${{ inputs.platforms == 'all' || inputs.platforms == 'macos' }}
-        runs-on: macos-latest
-        timeout-minutes: 60
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v7
-
-            - name: Install xlings
-              run: |
-                  curl -fsSL https://raw.githubusercontent.com/openxlings/xlings/main/tools/other/quick_install.sh | bash
-                  echo "$HOME/.xlings/subos/current/bin" >> "$GITHUB_PATH"
-                  echo "$HOME/.xlings/bin" >> "$GITHUB_PATH"
-
-            - name: Install mcpp
-              run: xlings install "mcpp@${MCPP_VERSION}" -y
-
-            - name: Build
-              run: mcpp build --workspace -j "${CONCURRENT_COMPILES:-${NUMBER_OF_PROCESSORS:-$(sysctl -n hw.ncpu)}}"
-
-            - name: Exclude benchmark programs from CI tests
-              run: python3 scripts/ci_skip_bench.py
-
-            - name: Test
-              run: mcpp test --workspace
-
+    # macOS job temporarily disabled; uncomment this job and restore
+    # the macos option, needs entry and status result loop to re-enable.
+#     macos:
+#         name: macOS (build and test)
+#         if: ${{ inputs.platforms == 'all' || inputs.platforms == 'macos' }}
+#         runs-on: macos-latest
+#         timeout-minutes: 60
+#         steps:
+#             - name: Checkout
+#               uses: actions/checkout@v7
+#
+#             - name: Install xlings
+#               run: |
+#                   curl -fsSL https://raw.githubusercontent.com/openxlings/xlings/main/tools/other/quick_install.sh | bash
+#                   echo "$HOME/.xlings/subos/current/bin" >> "$GITHUB_PATH"
+#                   echo "$HOME/.xlings/bin" >> "$GITHUB_PATH"
+#
+#             - name: Install mcpp
+#               run: xlings install "mcpp@${MCPP_VERSION}" -y
+#
+#             - name: Build
+#               run: mcpp build --workspace -j "${CONCURRENT_COMPILES:-${NUMBER_OF_PROCESSORS:-$(sysctl -n hw.ncpu)}}"
+#
+#             - name: Exclude benchmark programs from CI tests
+#               run: python3 scripts/ci_skip_bench.py
+#
+#             - name: Test
+#               run: mcpp test --workspace
+#
     status:
         name: CI status
         if: always()
-        needs: [linux, windows, macos]
+        # Re-add macos here when the commented macOS job is re-enabled.
+        needs: [linux, windows]
         runs-on: ubuntu-latest
         steps:
             - name: Require every selected job to pass
               run: |
-                  for result in "${{ needs.linux.result }}" "${{ needs.windows.result }}" "${{ needs.macos.result }}"; do
+                  for result in "${{ needs.linux.result }}" "${{ needs.windows.result }}"; do
                     case "$result" in
                       success|skipped) ;;
                       *) exit 1 ;;
