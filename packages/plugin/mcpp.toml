@@ -25,6 +25,7 @@ mcpplibs.mtest = "0.11.3"
 
 [targets.halo-plugin]
 kind = "lib"
+exports = ["*skl*"]
 
 [modules]
 exports = ["skl.halo.plugin"]

@@ -4,6 +4,8 @@
 Rules:
 * every dynamically defined symbol of libhalo-capi must start with ``halo_``;
 * every ``HALO_CAPI_API`` declaration in SKL/HALO/CABI/Halo.h is exported;
+* ``packages/capi/abi/exports.txt`` lists exactly the symbols declared in the
+  public header (mcpp uses that file for Unix export maps);
 * exporting a symbol not declared in the public header fails the check;
 * the shared library can be loaded standalone with RTLD_NOW and answers the
   version/domain probes.
@@ -24,6 +26,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HEADER = ROOT / "packages" / "capi" / "include" / "SKL" / "HALO" / "CABI" / "Halo.h"
+EXPORTS = ROOT / "packages" / "capi" / "abi" / "exports.txt"
 
 DECL_RE = re.compile(r"HALO_CAPI_API\s+[\w\s\*]*?\b(halo_[A-Za-z0-9_]+)\s*\(")
 SYMBOL_PREFIX = "halo_"
@@ -52,6 +55,21 @@ def declared_symbols() -> set[str]:
     return set(DECL_RE.findall(text))
 
 
+def listed_export_symbols() -> set[str]:
+    if not EXPORTS.is_file():
+        raise SystemExit(f"missing C ABI exports file: {EXPORTS}")
+    names: list[str] = []
+    for raw in EXPORTS.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        names.append(line)
+    duplicates = sorted({name for name in names if names.count(name) > 1})
+    if duplicates:
+        raise SystemExit(f"duplicate symbols in {EXPORTS}: {duplicates}")
+    return set(names)
+
+
 def exported_symbols(library: Path) -> set[str]:
     result = subprocess.run(
         ["nm", "-D", "--defined-only", "--format=posix", str(library)],
@@ -71,6 +89,11 @@ def exported_symbols(library: Path) -> set[str]:
 
 def check_library(library: Path) -> None:
     declared = declared_symbols()
+    listed = listed_export_symbols()
+    if listed != declared:
+        missing = sorted(declared - listed)
+        extra = sorted(listed - declared)
+        raise SystemExit(f"{EXPORTS} does not match Halo.h (missing={missing}, extra={extra})")
     exported = exported_symbols(library)
 
     bad = sorted(symbol for symbol in exported if not symbol.startswith(SYMBOL_PREFIX))
@@ -100,7 +123,7 @@ def check_library(library: Path) -> None:
         raise SystemExit(f"unexpected HALO error domain: 0x{actual_domain:x}")
 
     print(f"ok: {library}")
-    print(f"ok: {len(exported)} halo_* symbols, declared surface matches")
+    print(f"ok: {len(exported)} halo_* symbols, declared surface matches abi/exports.txt")
     print(f"ok: standalone dlopen, abi_version={actual_version}, error_domain=0x{actual_domain:x}")
 
 

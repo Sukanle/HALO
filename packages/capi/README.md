@@ -8,7 +8,7 @@ HALO stable C ABI shared library (`libhalo-capi`).
 #include <SKL/HALO/CABI/Halo.h>
 ```
 
-All exported symbols are prefixed with `halo_` and declared in `include/SKL/HALO/CABI/Halo.h`.
+All exported symbols are prefixed with `halo_` and declared in `include/SKL/HALO/CABI/Halo.h`. The exact Unix export map lives in `abi/exports.txt` and is passed to mcpp via `exports = "abi/exports.txt"`; on MSVC the header's `__declspec(dllexport)` declarations are authoritative (`windows_auto_export = true`).
 
 ## ABI rules
 
@@ -32,4 +32,4 @@ mcpp build
 python3 scripts/check_abi_surfaces.py
 ```
 
-The script verifies that `libhalo-capi.so` exports only declared `halo_*` symbols, rejects C++ mangling leaks, and loads the shared library standalone with `RTLD_NOW`.
+The script verifies that `abi/exports.txt` matches the declarations in `Halo.h`, that `libhalo-capi.so` exports only those `halo_*` symbols, rejects C++ mangling leaks, and loads the shared library standalone with `RTLD_NOW`.
