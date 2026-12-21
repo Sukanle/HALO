@@ -16,6 +16,9 @@ defines = ["HALO_CAPI_BUILDING=1"]
 [dependencies]
 skl.halo = { path = "../core" }
 
+[dev-dependencies]
+mcpplibs.mtest = "0.11.3"
+
 [targets.halo-capi]
 kind = "shared"
 exports = ["halo_*"]
