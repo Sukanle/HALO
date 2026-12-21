@@ -1,27 +1,43 @@
-# HALO — Host-managed Asynchronous Logging Orchestrator
+<p align="center">
+  <strong>Host-managed asynchronous logging for the SKL ecosystem.</strong><br>
+  <sub>One host-owned Quill backend, a stable C ABI, and ABIX plugin adapters.</sub>
+</p>
 
-HALO 是 SKL 生态的宿主托管异步日志编排层：宿主独占唯一 Quill 异步后端，宿主内核、稳定 C ABI 与 ABIX 插件适配分别成包；插件只通过 C ABI/ABIX 契约注册 logger、sink、filter 并写入日志，不接触 Quill 或内核 C++ 对象。
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache-2.0"></a>
+  <a href="https://github.com/Sukanle/HALO/actions/workflows/ci.yml"><img src="https://github.com/Sukanle/HALO/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <img src="https://img.shields.io/badge/C%2B%2B-23-00599C.svg" alt="C++23 modules">
+  <img src="https://img.shields.io/badge/build-mcpp-4C8C4A.svg" alt="Built with mcpp">
+  <img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-4C8C4A.svg" alt="Platforms: Linux | macOS | Windows">
+  <img src="https://img.shields.io/badge/status-0.1.0-orange.svg" alt="Status: 0.1.0">
+</p>
 
-## 包
+<p align="center">
+  <a href="README_ZH.md">中文</a> · English
+</p>
+
+HALO is the host-managed asynchronous logging layer for the SKL ecosystem. The host owns the single Quill asynchronous backend, while the host kernel, stable C ABI, and ABIX plugin adapter are separate packages. Plugins only register loggers, sinks, and filters and write logs through the C ABI/ABIX contracts; they never touch Quill or host-kernel C++ objects.
+
+## Packages
 
 ```text
-packages/core      skl.halo         宿主日志内核（shared，私有依赖 Quill）
-packages/capi      skl.halo.capi    稳定 C ABI（shared，仅导出 halo_*）
-packages/plugin    skl.halo.plugin  ABIX 插件适配 + ABIX LogState/LogRecord 桥
-packages/plugins/  halo_plugin_a/a2/b 集成测试动态插件（shared）
+packages/core      skl.halo          host logging kernel (shared, privately depends on Quill)
+packages/capi      skl.halo.capi     stable C ABI (shared, exports only halo_*)
+packages/plugin    skl.halo.plugin   ABIX plugin adapter + ABIX LogState/LogRecord bridge
+packages/plugins/  halo_plugin_a/a2/b integration-test dynamic plugins (shared)
 ```
 
-## 构建与验证
+## Build and verification
 
 ```sh
 mcpp build
 mcpp test
 python3 scripts/check_abi_surfaces.py
-python3 scripts/bench_halo_mtest.py   # release profile mtest Bench 基线
+python3 scripts/bench_halo_mtest.py   # release-profile mtest Bench baseline
 python3 scripts/bench_halo_capi.py 50000
 ```
 
-C 消费者只包含 `SKL/HALO/CABI/Halo.h`；宿主侧 C++ 消费 `skl.halo` / `skl.halo.host` 模块：
+C consumers include only `SKL/HALO/CABI/Halo.h`; host-side C++ consumers use the `skl.halo` / `skl.halo.host` modules:
 
 ```cpp
 import skl.halo;
@@ -31,18 +47,22 @@ using namespace skl::halo::host;
 // log_info(logger, tags, "value {}", 42);
 ```
 
-## 当前能力
+## Current capabilities
 
-- 宿主内核：单 Runtime 生命周期、逻辑句柄 + generation、EPCD 错误域（module id `0x004`）、文件/轮转/控制台/null/callback sink、级别/tag/路由/filter、owner quota、owner invalidation、CRITICAL 应急通道。
-- 回调隔离：callback sink 有界队列/独立 worker，shutdown 有界等待并允许超时返回；filter callback 独立 worker 超时/熔断（`StatsSnapshot::filter_timeouts`），回调执行不持宿主锁。
-- C ABI：版本化结构、16B `halo_status`（EPCD HALO 域）、固定类型槽位参数（最多 8 个，`{}`/`{{`/`}}`）、`halo_host_api` 函数表；固定上限写入 `packages/capi/README.md`。
-- C ABI 运行时格式化：格式与参数在调用线程完成校验与所有权限定复制，实际格式化通过自定义 Quill deferred codec 在 backend worker 惰性完成。
-- 插件适配：ABIX capability/extension 校验、显式 `halo_plugin_init`/`halo_plugin_retire`、per-generation owner、`reconcile(previous, next)` 回滚、静态/动态一致性、插件自定义 sink/filter 回调。
-- 宿主函数入口：`skl.halo.host` 提供函数 API，不再提供 `HostLog.h` 宏。
+- Host kernel: single Runtime lifecycle, logical handles + generations, EPCD error domain (module id `0x004`), file/rotating/console/null/callback sinks, levels/tags/routing/filters, owner quota, owner invalidation, and a CRITICAL emergency lane.
+- Callback isolation: callback sinks use a bounded queue and dedicated worker, with bounded shutdown waits that can return on timeout. Filter callbacks run on a dedicated worker with timeout/circuit-breaker handling (`StatsSnapshot::filter_timeouts`); callbacks never execute while holding host locks.
+- C ABI: versioned descriptors, a 16-byte `halo_status` (EPCD HALO domain), typed fixed-slot arguments (up to 8, with `{}`/`{{`/`}}` placeholders), and the `halo_host_api` function table. Limits are documented in `packages/capi/README.md`.
+- C ABI runtime formatting: format and argument validation plus ownership-limited copying happen on the calling thread; actual formatting is deferred through a custom Quill deferred codec on the backend worker.
+- Plugin adaptation: ABIX capability/extension validation, explicit `halo_plugin_init`/`halo_plugin_retire`, per-generation owners, `reconcile(previous, next)` rollback, static/dynamic parity, and plugin-defined sink/filter callbacks.
+- Host entry points: `skl.halo.host` exposes a function API; the `HostLog.h` macros are no longer provided.
 
-## 已知限制与待办
+## Known limitations and TODOs
 
-- EPCD/ABIX 的第三方静态包在多个共享镜像中重复携带警告（Linux 可运行；Mach-O/PE 需等待 workspace per-dependency linkage 或上游 shared 链接形态）。
-- filter callback 超时后熔断，但极端挂死回调的线程终态仍依赖回调自行返回；是否允许卸载镜像由上层在超时错误上 fail-closed。
-- 平台验证：Linux x86_64、Windows x86_64（MSVC）与 macOS aarch64（Apple Clang）全 workspace 6 members / 9 test programs 通过。Windows 下运行 `mcpp test` 需先将 `target/x86_64-windows-msvc/<hash>/bin` 加入 `PATH`（测试可执行文件自身的 DLL 依赖在 `main` 前解析）。
-- 基准基线由 mtest release profile 生成（Linux/Windows KVM/macOS，mtest Bench + direct Quill 对照）；稳定对比前应固定 CPU 频率并串行运行，避免环境噪声影响回归判断。
+- Third-party static EPCD/ABIX packages emit duplicate-image warnings across shared images (runnable on Linux; Mach-O/PE waits for workspace per-dependency linkage or an upstream shared linkage form).
+- A filter callback timeout opens the circuit breaker, but finalization of a callback thread that hangs indefinitely still depends on the callback returning; whether image unloading is allowed should be decided fail-closed by the layer above on timeout errors.
+- Platform validation: full workspace (6 members / 9 test programs) passes on Linux x86_64, Windows x86_64 (MSVC), and macOS aarch64 (Apple Clang). On Windows, add `target/x86_64-windows-msvc/<hash>/bin` to `PATH` before running `mcpp test` (the test executable's direct DLL dependencies are resolved before `main`).
+- Benchmark baselines are generated by the mtest release profile (Linux/Windows KVM/macOS, mtest Bench + direct Quill comparison); fix CPU frequency and run serially before stable comparisons so environment noise does not affect regression decisions.
+
+## License
+
+See [`LICENSE`](LICENSE).
