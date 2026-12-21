@@ -15,10 +15,10 @@ sources = ["modules/*.cppm", "src/*.cpp"]
 c_standard = "c23"
 
 [dependencies]
-skl.halo.capi = { path = "../capi" }
+skl.halo.capi = "0.1.0"
 skl.abix.plugin = { version = "0.7.1", linkage = "shared" }
 skl.abix.utils = "0.7.1"
-'skl.halo' = { path = "../core" }
+'skl.halo' = "0.1.0"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.3"

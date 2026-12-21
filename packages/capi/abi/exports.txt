@@ -1,0 +1,25 @@
+# HALO stable C ABI: runtime lifecycle, registry, logging, controls and host API.
+# Exact names: removing a symbol is a build error.
+halo_abi_version
+halo_error_domain
+halo_get_logger_level
+halo_host_api_init
+halo_invalidate_owner
+halo_log
+halo_log_preformatted
+halo_reconfigure_logger
+halo_reconfigure_sink
+halo_register_filter
+halo_register_logger
+halo_register_sink
+halo_runtime_create
+halo_runtime_destroy
+halo_runtime_flush_all
+halo_runtime_flush_logger
+halo_runtime_shutdown
+halo_runtime_start
+halo_set_logger_level
+halo_set_owner_quota
+halo_unregister_filter
+halo_unregister_logger
+halo_unregister_sink

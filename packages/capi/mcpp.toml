@@ -14,14 +14,14 @@ c_standard = "c23"
 defines = ["HALO_CAPI_BUILDING=1"]
 
 [dependencies]
-skl.halo = { path = "../core" }
+skl.halo = "0.1.0"
 
 [dev-dependencies]
 mcpplibs.mtest = "0.11.3"
 
 [targets.halo-capi]
 kind = "shared"
-exports = ["halo_*"]
+exports = "abi/exports.txt"
 windows_auto_export = true
 
 [test]

@@ -22,7 +22,7 @@ mcpplibs.mtest = "0.11.3"
 
 [targets.halo]
 kind = "shared"
-exports = ["*skl*"]
+exports = ["*skl*", "*quill*"]
 windows_auto_export = true
 
 [modules]

@@ -16,22 +16,6 @@
 #ifndef SKL_HALO_CABI_HALO_H
 #define SKL_HALO_CABI_HALO_H
 
-/*
- * Copyright 2026 Sukanle(https://github.com/Sukanle)
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 /* HALO stable C ABI: host runtime, logger/sink/filter registration, log writes
  * and the host function table injected into plugins. */
 
@@ -41,14 +25,14 @@
 #include "SKL/HALO/CABI/Export.h"
 
 #define HALO_CAPI_ABI_VERSION 1U
-#define HALO_DEFAULT_FLUSH_TIMEOUT_MS 1'000U
+#define HALO_DEFAULT_FLUSH_TIMEOUT_MS 1000U
 
 #define HALO_ERROR_DOMAIN_ID UINT64_C(0X1004000000000001)
 
 #define HALO_MAX_LOG_ARGS 8U
-#define HALO_MAX_FORMAT_BYTES 4'096U
-#define HALO_MAX_STRING_BYTES 4'096U
-#define HALO_MAX_MESSAGE_BYTES 65'536U
+#define HALO_MAX_FORMAT_BYTES 4096U
+#define HALO_MAX_STRING_BYTES 4096U
+#define HALO_MAX_MESSAGE_BYTES 65536U
 
 #ifdef __cplusplus
 extern "C" {

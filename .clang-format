@@ -139,11 +139,6 @@ CompactNamespaces: false
 
 ForEachMacros: [foreach, Q_FOREACH, BOOST_FOREACH]
 
-IntegerLiteralSeparator:
-    Binary: 0
-    Decimal: 3
-    Hex: -1
-
 RawStringFormats:
     - Language: Cpp
       Delimiters:
