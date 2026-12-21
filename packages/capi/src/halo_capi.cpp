@@ -45,14 +45,14 @@ void require(bool condition, skl::halo::HaloError code) {
 halo_status success_status() noexcept { return halo_status{0, 0, 0}; }
 
 halo_status error_status(skl::halo::HaloError code) noexcept {
-    auto const error = skl::halo::make_error(code);
+    const auto error = skl::halo::make_error(code);
     return halo_status{error.domain, error.value, 0};
 }
 
 template<typename StatusLike>
-halo_status to_status(StatusLike const &status) noexcept {
+halo_status to_status(const StatusLike &status) noexcept {
     if (status.ok()) return success_status();
-    auto const error = status.error();
+    const auto error = status.error();
     return halo_status{error.domain, error.value, 0};
 }
 
@@ -60,7 +60,7 @@ template<typename Fn>
 halo_status guard(Fn &&fn) noexcept {
     try {
         return fn();
-    } catch (capi_error const &error) {
+    } catch (const capi_error &error) {
         return error_status(error.code);
     } catch (...) {
         return error_status(skl::halo::HaloError::internal_error);
@@ -68,8 +68,7 @@ halo_status guard(Fn &&fn) noexcept {
 }
 
 void check_header(uint32_t abi_version, uint32_t struct_size, std::size_t expected_size) {
-    require(abi_version == HALO_CAPI_ABI_VERSION && struct_size >= expected_size,
-            skl::halo::HaloError::abi_mismatch);
+    require(abi_version == HALO_CAPI_ABI_VERSION && struct_size >= expected_size, skl::halo::HaloError::abi_mismatch);
 }
 
 std::string_view to_view(halo_string_view value, bool required, std::size_t max_bytes) {
@@ -106,8 +105,7 @@ std::vector<std::string> to_names(const halo_string_view *items, uint32_t count)
 skl::halo::SinkDesc to_sink_desc(const halo_sink_desc &raw) {
     check_header(raw.abi_version, raw.struct_size, sizeof(halo_sink_desc));
 
-    constexpr uint32_t known_flags =
-        HALO_SINK_FLAG_STDERR | HALO_SINK_FLAG_COLORS | HALO_SINK_FLAG_TRUNCATE;
+    constexpr uint32_t known_flags = HALO_SINK_FLAG_STDERR | HALO_SINK_FLAG_COLORS | HALO_SINK_FLAG_TRUNCATE;
     require((raw.flags & ~known_flags) == 0, skl::halo::HaloError::invalid_argument);
 
     skl::halo::SinkDesc desc;
@@ -130,34 +128,29 @@ skl::halo::SinkDesc to_sink_desc(const halo_sink_desc &raw) {
             desc.kind = skl::halo::SinkDesc::Kind::rotating_file;
             desc.path = to_string(raw.path, true, HALO_MAX_STRING_BYTES);
             desc.append = (raw.flags & HALO_SINK_FLAG_TRUNCATE) == 0;
-            require(raw.max_backup_files <= std::numeric_limits<uint32_t>::max(),
-                    skl::halo::HaloError::invalid_argument);
+            require(
+                raw.max_backup_files <= std::numeric_limits<uint32_t>::max(), skl::halo::HaloError::invalid_argument);
             desc.max_file_size = static_cast<std::size_t>(raw.max_file_size);
             desc.max_backup_files = static_cast<uint32_t>(raw.max_backup_files);
             break;
-        case HALO_SINK_NULL:
-            desc.kind = skl::halo::SinkDesc::Kind::null_sink;
-            break;
+        case HALO_SINK_NULL:     desc.kind = skl::halo::SinkDesc::Kind::null_sink; break;
         case HALO_SINK_CALLBACK: {
             require(raw.callback_write != nullptr, skl::halo::HaloError::invalid_argument);
             desc.kind = skl::halo::SinkDesc::Kind::callback;
             auto write = raw.callback_write;
             auto context = raw.callback_context;
-            desc.callback = [write, context](std::string_view line) {
-                write(context, line.data(), line.size());
-            };
+            desc.callback = [write, context](std::string_view line) { write(context, line.data(), line.size()); };
             break;
         }
-        default:
-            fail(skl::halo::HaloError::invalid_argument);
+        default: fail(skl::halo::HaloError::invalid_argument);
     }
     return desc;
 }
 
 skl::halo::FilterDesc to_filter_desc(const halo_filter_desc &raw) {
     constexpr std::size_t base_size = offsetof(halo_filter_desc, kind);
-    require(raw.abi_version == HALO_CAPI_ABI_VERSION && raw.struct_size >= base_size,
-            skl::halo::HaloError::abi_mismatch);
+    require(
+        raw.abi_version == HALO_CAPI_ABI_VERSION && raw.struct_size >= base_size, skl::halo::HaloError::abi_mismatch);
     skl::halo::FilterDesc desc;
     desc.name = to_string(raw.name, true);
     desc.logger_prefix = to_string(raw.logger_prefix, false);
@@ -174,8 +167,7 @@ skl::halo::FilterDesc to_filter_desc(const halo_filter_desc &raw) {
             auto callback = raw.callback;
             auto context = raw.callback_context;
             desc.callback = [callback, context](std::string_view logger_name, skl::halo::Level level,
-                                                std::string_view tags, std::string_view message,
-                                                std::uint64_t timestamp) -> bool {
+                                std::string_view tags, std::string_view message, std::uint64_t timestamp) -> bool {
                 halo_filter_event event{};
                 event.level = static_cast<uint8_t>(level);
                 event.logger_name = halo_string_view{logger_name.data(), logger_name.size()};
@@ -193,7 +185,7 @@ skl::halo::FilterDesc to_filter_desc(const halo_filter_desc &raw) {
         }
         if (raw.struct_size >= offsetof(halo_filter_desc, timeout_ms) + sizeof(raw.timeout_ms)) {
             require(raw.reserved3 == 0, skl::halo::HaloError::invalid_argument);
-            desc.timeout_ms = raw.timeout_ms == 0 ? 100u : raw.timeout_ms;
+            desc.timeout_ms = raw.timeout_ms == 0 ? 100U : raw.timeout_ms;
         }
     }
     return desc;
@@ -201,8 +193,7 @@ skl::halo::FilterDesc to_filter_desc(const halo_filter_desc &raw) {
 
 skl::halo::LoggerDesc to_logger_desc(const halo_logger_desc &raw) {
     check_header(raw.abi_version, raw.struct_size, sizeof(halo_logger_desc));
-    require((raw.flags & ~HALO_LOGGER_FLAG_INHERIT_DEFAULT_SINKS) == 0,
-            skl::halo::HaloError::invalid_argument);
+    require((raw.flags & ~HALO_LOGGER_FLAG_INHERIT_DEFAULT_SINKS) == 0, skl::halo::HaloError::invalid_argument);
 
     skl::halo::LoggerDesc desc;
     desc.name = to_string(raw.name, true);
@@ -229,19 +220,16 @@ skl::halo::Config to_config(const halo_config *raw) {
     config.emergency_queue_capacity = raw->emergency_queue_capacity;
 
     require(raw->default_sink_count <= 256, skl::halo::HaloError::invalid_argument);
-    require(raw->default_sink_count == 0 || raw->default_sinks != nullptr,
-            skl::halo::HaloError::invalid_argument);
+    require(raw->default_sink_count == 0 || raw->default_sinks != nullptr, skl::halo::HaloError::invalid_argument);
     for (uint32_t i = 0; i < raw->default_sink_count; ++i) {
         config.default_sinks.push_back(to_sink_desc(raw->default_sinks[i]));
     }
 
     require(raw->owner_quota_count <= 256, skl::halo::HaloError::invalid_argument);
-    require(raw->owner_quota_count == 0 || raw->owner_quotas != nullptr,
-            skl::halo::HaloError::invalid_argument);
+    require(raw->owner_quota_count == 0 || raw->owner_quotas != nullptr, skl::halo::HaloError::invalid_argument);
     for (uint32_t i = 0; i < raw->owner_quota_count; ++i) {
-        auto const &quota = raw->owner_quotas[i];
-        config.owner_quotas.push_back(skl::halo::OwnerQuotaDesc{
-            quota.owner, quota.max_events_per_second, quota.burst});
+        const auto &quota = raw->owner_quotas[i];
+        config.owner_quotas.push_back(skl::halo::OwnerQuotaDesc{quota.owner, quota.max_events_per_second, quota.burst});
     }
     return config;
 }
@@ -251,7 +239,7 @@ skl::halo::Runtime &require_runtime(halo_runtime *runtime) {
     return *runtime->value;
 }
 
-}  // namespace
+}   // namespace
 
 static_assert(sizeof(halo_status) == 16, "halo_status must stay 16 bytes");
 static_assert(sizeof(halo_arg) == 24, "halo_arg must stay 24 bytes");
@@ -285,8 +273,7 @@ HALO_CAPI_API halo_status halo_runtime_create(const halo_config *config, halo_ru
 HALO_CAPI_API void halo_runtime_destroy(halo_runtime *runtime) {
     try {
         delete runtime;
-    } catch (...) {
-    }
+    } catch (...) {}
 }
 
 HALO_CAPI_API halo_status halo_runtime_start(halo_runtime *runtime) {
@@ -317,8 +304,7 @@ HALO_CAPI_API halo_status halo_runtime_flush_logger(halo_runtime *runtime, halo_
     });
 }
 
-HALO_CAPI_API halo_status halo_register_sink(halo_runtime *runtime, const halo_sink_desc *desc,
-                                             halo_sink_id *out_id) {
+HALO_CAPI_API halo_status halo_register_sink(halo_runtime *runtime, const halo_sink_desc *desc, halo_sink_id *out_id) {
     return guard([&]() -> halo_status {
         require(desc != nullptr && out_id != nullptr, skl::halo::HaloError::invalid_argument);
         auto &rt = require_runtime(runtime);
@@ -336,8 +322,8 @@ HALO_CAPI_API halo_status halo_unregister_sink(halo_runtime *runtime, halo_sink_
     });
 }
 
-HALO_CAPI_API halo_status halo_register_logger(halo_runtime *runtime, const halo_logger_desc *desc,
-                                               halo_logger_id *out_id) {
+HALO_CAPI_API halo_status halo_register_logger(
+    halo_runtime *runtime, const halo_logger_desc *desc, halo_logger_id *out_id) {
     return guard([&]() -> halo_status {
         require(desc != nullptr && out_id != nullptr, skl::halo::HaloError::invalid_argument);
         auto &rt = require_runtime(runtime);
@@ -355,8 +341,8 @@ HALO_CAPI_API halo_status halo_unregister_logger(halo_runtime *runtime, halo_log
     });
 }
 
-HALO_CAPI_API halo_status halo_register_filter(halo_runtime *runtime, const halo_filter_desc *desc,
-                                               halo_filter_id *out_id) {
+HALO_CAPI_API halo_status halo_register_filter(
+    halo_runtime *runtime, const halo_filter_desc *desc, halo_filter_id *out_id) {
     return guard([&]() -> halo_status {
         require(desc != nullptr && out_id != nullptr, skl::halo::HaloError::invalid_argument);
         auto &rt = require_runtime(runtime);
@@ -374,8 +360,8 @@ HALO_CAPI_API halo_status halo_unregister_filter(halo_runtime *runtime, halo_fil
     });
 }
 
-HALO_CAPI_API halo_status halo_reconfigure_logger(halo_runtime *runtime, halo_logger_id id,
-                                                  const halo_logger_desc *desc) {
+HALO_CAPI_API halo_status halo_reconfigure_logger(
+    halo_runtime *runtime, halo_logger_id id, const halo_logger_desc *desc) {
     return guard([&]() -> halo_status {
         require(desc != nullptr, skl::halo::HaloError::invalid_argument);
         auto &rt = require_runtime(runtime);
@@ -383,8 +369,7 @@ HALO_CAPI_API halo_status halo_reconfigure_logger(halo_runtime *runtime, halo_lo
     });
 }
 
-HALO_CAPI_API halo_status halo_reconfigure_sink(halo_runtime *runtime, halo_sink_id id,
-                                                const halo_sink_desc *desc) {
+HALO_CAPI_API halo_status halo_reconfigure_sink(halo_runtime *runtime, halo_sink_id id, const halo_sink_desc *desc) {
     return guard([&]() -> halo_status {
         require(desc != nullptr, skl::halo::HaloError::invalid_argument);
         auto &rt = require_runtime(runtime);
@@ -392,21 +377,20 @@ HALO_CAPI_API halo_status halo_reconfigure_sink(halo_runtime *runtime, halo_sink
     });
 }
 
-HALO_CAPI_API halo_status halo_log(halo_runtime *runtime, halo_logger_id id, uint8_t level,
-                                   halo_string_view tags, halo_string_view fmt, const halo_arg *args,
-                                   uint32_t arg_count) {
+HALO_CAPI_API halo_status halo_log(halo_runtime *runtime, halo_logger_id id, uint8_t level, halo_string_view tags,
+    halo_string_view fmt, const halo_arg *args, uint32_t arg_count) {
     return guard([&]() -> halo_status {
         auto &rt = require_runtime(runtime);
-        auto const parsed_level = to_level(level);
-        auto const tags_view = to_view(tags, false, HALO_MAX_STRING_BYTES);
-        auto const fmt_view = to_view(fmt, false, HALO_MAX_FORMAT_BYTES);
+        const auto parsed_level = to_level(level);
+        const auto tags_view = to_view(tags, false, HALO_MAX_STRING_BYTES);
+        const auto fmt_view = to_view(fmt, false, HALO_MAX_FORMAT_BYTES);
         require(arg_count <= HALO_MAX_LOG_ARGS, skl::halo::HaloError::invalid_argument);
         require(arg_count == 0 || args != nullptr, skl::halo::HaloError::invalid_argument);
 
         std::vector<skl::halo::LogArg> converted;
         converted.reserve(arg_count);
         for (uint32_t i = 0; i < arg_count; ++i) {
-            auto const &raw = args[i];
+            const auto &raw = args[i];
             skl::halo::LogArg arg;
             switch (raw.kind) {
                 case HALO_ARG_INT64:
@@ -429,8 +413,7 @@ HALO_CAPI_API halo_status halo_log(halo_runtime *runtime, halo_logger_id id, uin
                     arg.kind = skl::halo::LogArg::Kind::string;
                     arg.string_value = to_view(raw.value.string_value, false, HALO_MAX_STRING_BYTES);
                     break;
-                default:
-                    fail(skl::halo::HaloError::invalid_argument);
+                default: fail(skl::halo::HaloError::invalid_argument);
             }
             converted.push_back(arg);
         }
@@ -438,18 +421,17 @@ HALO_CAPI_API halo_status halo_log(halo_runtime *runtime, halo_logger_id id, uin
         auto logger = rt.get_logger(id);
         if (!logger) return halo_status{logger.error().domain, logger.error().value, 0};
         return to_status(logger.value().log_runtime(
-            parsed_level, tags_view, fmt_view,
-            std::span<const skl::halo::LogArg>{converted.data(), converted.size()}));
+            parsed_level, tags_view, fmt_view, std::span<const skl::halo::LogArg>{converted.data(), converted.size()}));
     });
 }
 
-HALO_CAPI_API halo_status halo_log_preformatted(halo_runtime *runtime, halo_logger_id id, uint8_t level,
-                                                halo_string_view tags, halo_string_view message) {
+HALO_CAPI_API halo_status halo_log_preformatted(
+    halo_runtime *runtime, halo_logger_id id, uint8_t level, halo_string_view tags, halo_string_view message) {
     return guard([&]() -> halo_status {
         auto &rt = require_runtime(runtime);
-        auto const parsed_level = to_level(level);
-        auto const tags_view = to_view(tags, false, HALO_MAX_STRING_BYTES);
-        auto const message_view = to_view(message, false, HALO_MAX_MESSAGE_BYTES);
+        const auto parsed_level = to_level(level);
+        const auto tags_view = to_view(tags, false, HALO_MAX_STRING_BYTES);
+        const auto message_view = to_view(message, false, HALO_MAX_MESSAGE_BYTES);
 
         skl::halo::LogArg arg;
         arg.kind = skl::halo::LogArg::Kind::string;
@@ -457,9 +439,8 @@ HALO_CAPI_API halo_status halo_log_preformatted(halo_runtime *runtime, halo_logg
 
         auto logger = rt.get_logger(id);
         if (!logger) return halo_status{logger.error().domain, logger.error().value, 0};
-        return to_status(logger.value().log_runtime(
-            parsed_level, tags_view, "{}",
-            std::span<const skl::halo::LogArg>{&arg, 1}));
+        return to_status(
+            logger.value().log_runtime(parsed_level, tags_view, "{}", std::span<const skl::halo::LogArg>{&arg, 1}));
     });
 }
 
@@ -481,8 +462,8 @@ HALO_CAPI_API halo_status halo_get_logger_level(halo_runtime *runtime, halo_logg
     });
 }
 
-HALO_CAPI_API halo_status halo_set_owner_quota(halo_runtime *runtime, uint64_t owner,
-                                               uint64_t max_events_per_second, uint64_t burst) {
+HALO_CAPI_API halo_status halo_set_owner_quota(
+    halo_runtime *runtime, uint64_t owner, uint64_t max_events_per_second, uint64_t burst) {
     return guard([&]() -> halo_status {
         auto &rt = require_runtime(runtime);
         return to_status(rt.set_owner_quota(owner, max_events_per_second, burst));
@@ -522,4 +503,4 @@ HALO_CAPI_API halo_status halo_host_api_init(halo_runtime *runtime, halo_host_ap
     });
 }
 
-}  // extern "C"
+}   // extern "C"

@@ -36,8 +36,6 @@ enum class Level : std::uint8_t {
     return static_cast<std::uint8_t>(level) <= static_cast<std::uint8_t>(Level::critical);
 }
 
-[[nodiscard]] constexpr std::uint8_t level_rank(Level level) noexcept {
-    return static_cast<std::uint8_t>(level);
-}
+[[nodiscard]] constexpr std::uint8_t level_rank(Level level) noexcept { return static_cast<std::uint8_t>(level); }
 
-}  // namespace skl::halo
+}   // namespace skl::halo

@@ -26,43 +26,33 @@ import std.compat;
 import skl.halo;
 import skl.abix.plugin;
 
-#define HALO_PLUGIN_ERROR_LIST(X)                                                                          \
-    X(capability_missing, 1, "Plugin does not declare the HALO logging capability",                        \
-      ::skl::epcd::GenericCondition::not_supported)                                                        \
-    X(capability_version_mismatch, 2, "Plugin HALO capability version is not supported",                   \
-      ::skl::epcd::GenericCondition::invalid_argument)                                                     \
-    X(extension_invalid, 3, "Plugin HALO extension declaration is invalid",                               \
-      ::skl::epcd::GenericCondition::invalid_argument)                                                     \
-    X(init_symbol_missing, 4, "Plugin does not export halo_plugin_init",                                  \
-      ::skl::epcd::GenericCondition::no_such_file_or_directory)                                            \
-    X(init_failed, 5, "Plugin HALO initialization failed",                                                \
-      ::skl::epcd::GenericCondition::io_error)                                                             \
-    X(retire_failed, 6, "Plugin HALO retire failed",                                                      \
-      ::skl::epcd::GenericCondition::io_error)                                                             \
-    X(not_attached, 7, "Plugin is not attached to this HALO host",                                        \
-      ::skl::epcd::GenericCondition::no_such_file_or_directory)                                            \
-    X(conflict, 8, "Plugin name is already attached",                                                     \
-      ::skl::epcd::GenericCondition::file_exists)                                                          \
-    X(invalid_argument, 9, "Invalid HALO plugin adapter argument",                                        \
-      ::skl::epcd::GenericCondition::invalid_argument)                                                     \
-    X(timeout, 10, "Plugin flush timed out during retire",                                                \
-      ::skl::epcd::GenericCondition::timed_out)                                                            \
-    X(abi_mismatch, 11, "Plugin ABI or extension version mismatch",                                       \
-      ::skl::epcd::GenericCondition::invalid_argument)                                                     \
-    X(bridge_conflict, 12, "ABIX log bridge is already attached to a different HALO logger",               \
-      ::skl::epcd::GenericCondition::file_exists)                                                          \
-    X(bridge_not_attached, 13, "ABIX log state does not have a HALO bridge attached",                      \
-      ::skl::epcd::GenericCondition::no_such_file_or_directory)                                            \
-    X(internal_error, 14, "Internal HALO plugin adapter failure",                                         \
-      ::skl::epcd::GenericCondition::unknown)
+#define HALO_PLUGIN_ERROR_LIST(X)                                                                                    \
+    X(capability_missing, 1, "Plugin does not declare the HALO logging capability",                                  \
+        ::skl::epcd::GenericCondition::not_supported)                                                                \
+    X(capability_version_mismatch, 2, "Plugin HALO capability version is not supported",                             \
+        ::skl::epcd::GenericCondition::invalid_argument)                                                             \
+    X(extension_invalid, 3, "Plugin HALO extension declaration is invalid",                                          \
+        ::skl::epcd::GenericCondition::invalid_argument)                                                             \
+    X(init_symbol_missing, 4, "Plugin does not export halo_plugin_init",                                             \
+        ::skl::epcd::GenericCondition::no_such_file_or_directory)                                                    \
+    X(init_failed, 5, "Plugin HALO initialization failed", ::skl::epcd::GenericCondition::io_error)                  \
+    X(retire_failed, 6, "Plugin HALO retire failed", ::skl::epcd::GenericCondition::io_error)                        \
+    X(not_attached, 7, "Plugin is not attached to this HALO host",                                                   \
+        ::skl::epcd::GenericCondition::no_such_file_or_directory)                                                    \
+    X(conflict, 8, "Plugin name is already attached", ::skl::epcd::GenericCondition::file_exists)                    \
+    X(invalid_argument, 9, "Invalid HALO plugin adapter argument", ::skl::epcd::GenericCondition::invalid_argument)  \
+    X(timeout, 10, "Plugin flush timed out during retire", ::skl::epcd::GenericCondition::timed_out)                 \
+    X(abi_mismatch, 11, "Plugin ABI or extension version mismatch", ::skl::epcd::GenericCondition::invalid_argument) \
+    X(bridge_conflict, 12, "ABIX log bridge is already attached to a different HALO logger",                         \
+        ::skl::epcd::GenericCondition::file_exists)                                                                  \
+    X(bridge_not_attached, 13, "ABIX log state does not have a HALO bridge attached",                                \
+        ::skl::epcd::GenericCondition::no_such_file_or_directory)                                                    \
+    X(internal_error, 14, "Internal HALO plugin adapter failure", ::skl::epcd::GenericCondition::unknown)
 
 export namespace skl::halo::plugin {
 
 EPCD_DEFINE_STATIC_DOMAIN(
-    HaloPluginError,
-    ::skl::epcd::make_skl_domain(0x004, 0x0002),
-    "HALO.PLUGIN",
-    HALO_PLUGIN_ERROR_LIST);
+    HaloPluginError, ::skl::epcd::make_skl_domain(0X004, 0X0002), "HALO.PLUGIN", HALO_PLUGIN_ERROR_LIST);
 
 struct AttachedPlugin {
     std::string name;
@@ -73,7 +63,7 @@ struct AttachedPlugin {
 
 class Host {
 public:
-    explicit Host(halo_runtime *runtime, std::chrono::milliseconds flush_timeout = std::chrono::milliseconds{1000});
+    explicit Host(halo_runtime *runtime, std::chrono::milliseconds flush_timeout = std::chrono::milliseconds{1'000});
     ~Host();
 
     Host(const Host &) = delete;
@@ -83,14 +73,13 @@ public:
 
     [[nodiscard]] static bool declares_halo(const skl::abix::plugin::GraphNodeState &node) noexcept;
 
-    [[nodiscard]] skl::epcd::Status attach(const std::shared_ptr<skl::abix::plugin::GraphNodeState> &node,
-                                           AttachedPlugin *out = nullptr);
+    [[nodiscard]] skl::epcd::Status attach(
+        const std::shared_ptr<skl::abix::plugin::GraphNodeState> &node, AttachedPlugin *out = nullptr);
     [[nodiscard]] skl::epcd::Status retire(std::string_view name);
-    [[nodiscard]] skl::epcd::Status reconcile(
-        std::shared_ptr<const skl::abix::plugin::GraphSnapshot> const &previous,
-        std::shared_ptr<const skl::abix::plugin::GraphSnapshot> const &next);
+    [[nodiscard]] skl::epcd::Status reconcile(const std::shared_ptr<const skl::abix::plugin::GraphSnapshot> &previous,
+        const std::shared_ptr<const skl::abix::plugin::GraphSnapshot> &next);
     [[nodiscard]] skl::epcd::Status attach_snapshot(
-        std::shared_ptr<const skl::abix::plugin::GraphSnapshot> const &snapshot);
+        const std::shared_ptr<const skl::abix::plugin::GraphSnapshot> &snapshot);
 
     [[nodiscard]] std::optional<std::uint64_t> owner_of(std::string_view name) const noexcept;
     [[nodiscard]] std::vector<AttachedPlugin> attached() const;
@@ -100,6 +89,6 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace skl::halo::plugin
+}   // namespace skl::halo::plugin
 
 #undef HALO_PLUGIN_ERROR_LIST

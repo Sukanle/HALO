@@ -25,7 +25,7 @@ export namespace skl::halo {
 using FilterId = std::uint64_t;
 
 using FilterCallback = std::function<bool(std::string_view logger_name, Level level, std::string_view tags,
-                                          std::string_view message, std::uint64_t timestamp)>;
+    std::string_view message, std::uint64_t timestamp)>;
 
 // A filter is a drop rule applied when its logger prefix matches. Empty fields
 // are wildcards; all configured conditions must pass. A callback filter
@@ -42,4 +42,4 @@ struct FilterDesc {
     std::shared_ptr<void> callback_gate;
 };
 
-}  // namespace skl::halo
+}   // namespace skl::halo

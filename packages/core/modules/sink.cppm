@@ -54,4 +54,4 @@ struct SinkStats {
     std::uint64_t errors = 0;
 };
 
-}  // namespace skl::halo
+}   // namespace skl::halo

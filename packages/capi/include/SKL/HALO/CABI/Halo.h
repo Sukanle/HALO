@@ -25,29 +25,27 @@
 
 #include "SKL/HALO/CABI/Export.h"
 
-#define HALO_CAPI_ABI_VERSION 1u
-#define HALO_DEFAULT_FLUSH_TIMEOUT_MS 1000u
+#define HALO_CAPI_ABI_VERSION 1U
+#define HALO_DEFAULT_FLUSH_TIMEOUT_MS 1'000U
 
-#define HALO_ERROR_DOMAIN_ID UINT64_C(0x1004000000000001)
+#define HALO_ERROR_DOMAIN_ID UINT64_C(0X1004000000000001)
 
-#define HALO_MAX_LOG_ARGS 8u
-#define HALO_MAX_FORMAT_BYTES 4096u
-#define HALO_MAX_STRING_BYTES 4096u
-#define HALO_MAX_MESSAGE_BYTES 65536u
+#define HALO_MAX_LOG_ARGS 8U
+#define HALO_MAX_FORMAT_BYTES 4'096U
+#define HALO_MAX_STRING_BYTES 4'096U
+#define HALO_MAX_MESSAGE_BYTES 65'536U
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 typedef struct halo_status {
-    uint64_t domain;  /* 0 on success, HALO_ERROR_DOMAIN_ID on failure */
-    int32_t value;    /* halo_error_code on failure */
+    uint64_t domain; /* 0 on success, HALO_ERROR_DOMAIN_ID on failure */
+    int32_t value;   /* halo_error_code on failure */
     int32_t reserved;
 } halo_status;
 
-static inline int halo_status_ok(halo_status status) {
-    return status.domain == 0 && status.value == 0;
-}
+static inline int halo_status_ok(halo_status status) { return status.domain == 0 && status.value == 0; }
 
 typedef enum halo_error_code {
     HALO_ERROR_OK = 0,
@@ -120,11 +118,11 @@ typedef enum halo_sink_kind {
     HALO_SINK_CALLBACK = 4
 } halo_sink_kind;
 
-#define HALO_SINK_FLAG_STDERR (1u << 0)
-#define HALO_SINK_FLAG_COLORS (1u << 1)
-#define HALO_SINK_FLAG_TRUNCATE (1u << 2)
+#define HALO_SINK_FLAG_STDERR (1U << 0)
+#define HALO_SINK_FLAG_COLORS (1U << 1)
+#define HALO_SINK_FLAG_TRUNCATE (1U << 2)
 
-#define HALO_LOGGER_FLAG_INHERIT_DEFAULT_SINKS (1u << 0)
+#define HALO_LOGGER_FLAG_INHERIT_DEFAULT_SINKS (1U << 0)
 
 typedef void (*halo_sink_write_fn)(void *context, const char *data, size_t size);
 
@@ -144,8 +142,8 @@ typedef struct halo_sink_desc {
     halo_sink_write_fn callback_write;
 } halo_sink_desc;
 
-#define HALO_FILTER_KIND_RULE 0u
-#define HALO_FILTER_KIND_CALLBACK 1u
+#define HALO_FILTER_KIND_RULE 0U
+#define HALO_FILTER_KIND_CALLBACK 1U
 
 typedef struct halo_filter_event {
     uint8_t level; /* halo_level */
@@ -231,12 +229,12 @@ typedef struct halo_host_api {
     halo_status (*register_filter)(halo_runtime *runtime, const halo_filter_desc *desc, halo_filter_id *out_id);
     halo_status (*unregister_filter)(halo_runtime *runtime, halo_filter_id id);
     halo_status (*log)(halo_runtime *runtime, halo_logger_id id, uint8_t level, halo_string_view tags,
-                       halo_string_view fmt, const halo_arg *args, uint32_t arg_count);
-    halo_status (*log_preformatted)(halo_runtime *runtime, halo_logger_id id, uint8_t level,
-                                    halo_string_view tags, halo_string_view message);
+        halo_string_view fmt, const halo_arg *args, uint32_t arg_count);
+    halo_status (*log_preformatted)(
+        halo_runtime *runtime, halo_logger_id id, uint8_t level, halo_string_view tags, halo_string_view message);
     halo_status (*set_logger_level)(halo_runtime *runtime, halo_logger_id id, uint8_t level);
-    halo_status (*set_owner_quota)(halo_runtime *runtime, uint64_t owner, uint64_t max_events_per_second,
-                                   uint64_t burst);
+    halo_status (*set_owner_quota)(
+        halo_runtime *runtime, uint64_t owner, uint64_t max_events_per_second, uint64_t burst);
     halo_status (*invalidate_owner)(halo_runtime *runtime, uint64_t owner);
     halo_status (*reconfigure_logger)(halo_runtime *runtime, halo_logger_id id, const halo_logger_desc *desc);
     halo_status (*reconfigure_sink)(halo_runtime *runtime, halo_sink_id id, const halo_sink_desc *desc);
@@ -254,24 +252,24 @@ HALO_CAPI_API halo_status halo_runtime_flush_logger(halo_runtime *runtime, halo_
 
 HALO_CAPI_API halo_status halo_register_sink(halo_runtime *runtime, const halo_sink_desc *desc, halo_sink_id *out_id);
 HALO_CAPI_API halo_status halo_unregister_sink(halo_runtime *runtime, halo_sink_id id);
-HALO_CAPI_API halo_status halo_register_logger(halo_runtime *runtime, const halo_logger_desc *desc,
-                                               halo_logger_id *out_id);
+HALO_CAPI_API halo_status halo_register_logger(
+    halo_runtime *runtime, const halo_logger_desc *desc, halo_logger_id *out_id);
 HALO_CAPI_API halo_status halo_unregister_logger(halo_runtime *runtime, halo_logger_id id);
-HALO_CAPI_API halo_status halo_register_filter(halo_runtime *runtime, const halo_filter_desc *desc,
-                                               halo_filter_id *out_id);
+HALO_CAPI_API halo_status halo_register_filter(
+    halo_runtime *runtime, const halo_filter_desc *desc, halo_filter_id *out_id);
 HALO_CAPI_API halo_status halo_unregister_filter(halo_runtime *runtime, halo_filter_id id);
-HALO_CAPI_API halo_status halo_reconfigure_logger(halo_runtime *runtime, halo_logger_id id,
-                                                  const halo_logger_desc *desc);
+HALO_CAPI_API halo_status halo_reconfigure_logger(
+    halo_runtime *runtime, halo_logger_id id, const halo_logger_desc *desc);
 HALO_CAPI_API halo_status halo_reconfigure_sink(halo_runtime *runtime, halo_sink_id id, const halo_sink_desc *desc);
 
 HALO_CAPI_API halo_status halo_log(halo_runtime *runtime, halo_logger_id id, uint8_t level, halo_string_view tags,
-                                   halo_string_view fmt, const halo_arg *args, uint32_t arg_count);
-HALO_CAPI_API halo_status halo_log_preformatted(halo_runtime *runtime, halo_logger_id id, uint8_t level,
-                                                halo_string_view tags, halo_string_view message);
+    halo_string_view fmt, const halo_arg *args, uint32_t arg_count);
+HALO_CAPI_API halo_status halo_log_preformatted(
+    halo_runtime *runtime, halo_logger_id id, uint8_t level, halo_string_view tags, halo_string_view message);
 HALO_CAPI_API halo_status halo_set_logger_level(halo_runtime *runtime, halo_logger_id id, uint8_t level);
 HALO_CAPI_API halo_status halo_get_logger_level(halo_runtime *runtime, halo_logger_id id, uint8_t *out_level);
-HALO_CAPI_API halo_status halo_set_owner_quota(halo_runtime *runtime, uint64_t owner,
-                                                uint64_t max_events_per_second, uint64_t burst);
+HALO_CAPI_API halo_status halo_set_owner_quota(
+    halo_runtime *runtime, uint64_t owner, uint64_t max_events_per_second, uint64_t burst);
 HALO_CAPI_API halo_status halo_invalidate_owner(halo_runtime *runtime, uint64_t owner);
 HALO_CAPI_API halo_status halo_host_api_init(halo_runtime *runtime, halo_host_api *out_api);
 

@@ -80,8 +80,7 @@ public:
     // only for this call; the formatted message is copied into the async queue
     // before returning.
     [[nodiscard]] skl::epcd::Status log_runtime(
-        Level level, std::string_view tags, std::string_view format,
-        std::span<const LogArg> args) const noexcept;
+        Level level, std::string_view tags, std::string_view format, std::span<const LogArg> args) const noexcept;
 
     // Guaranteed host-owned CRITICAL lane. It bypasses the shared dropping
     // queue, normal filters and per-owner quota; message must already be
@@ -89,7 +88,8 @@ public:
     [[nodiscard]] bool emit_critical(std::string_view tags, std::string_view message) const noexcept;
 
 private:
-    explicit Logger(std::shared_ptr<void> state) noexcept : state_(std::move(state)) {}
+    explicit Logger(std::shared_ptr<void> state) noexcept
+        : state_(std::move(state)) {}
 
     std::shared_ptr<void> state_;
 
@@ -97,4 +97,4 @@ private:
     friend struct RuntimeImplAccess;
 };
 
-}  // namespace skl::halo
+}   // namespace skl::halo

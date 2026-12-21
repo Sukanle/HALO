@@ -43,10 +43,9 @@ struct HaloDeferredMessage {
     std::uint32_t arg_count = 0;
 };
 
-[[nodiscard]] skl::epcd::Status format_deferred_message(HaloDeferredMessage const &message,
-                                                        std::string &out) noexcept;
+[[nodiscard]] skl::epcd::Status format_deferred_message(const HaloDeferredMessage &message, std::string &out) noexcept;
 
-}  // namespace skl::halo
+}   // namespace skl::halo
 
 namespace fmtquill {
 
@@ -54,23 +53,22 @@ template<>
 struct formatter<skl::halo::HaloDeferredMessage> {
     constexpr auto parse(fmtquill::format_parse_context &ctx) { return ctx.begin(); }
 
-    auto format(skl::halo::HaloDeferredMessage const &message, fmtquill::format_context &ctx) const {
+    auto format(const skl::halo::HaloDeferredMessage &message, fmtquill::format_context &ctx) const {
         std::string out;
-        auto const status = skl::halo::format_deferred_message(message, out);
+        const auto status = skl::halo::format_deferred_message(message, out);
         if (!status.ok()) out = "[HALO format error]";
         return fmtquill::format_to(ctx.out(), "{}", out);
     }
 };
 
-}  // namespace fmtquill
+}   // namespace fmtquill
 
 namespace quill {
 
 template<>
-struct Codec<skl::halo::HaloDeferredMessage>
-    : DeferredFormatCodec<skl::halo::HaloDeferredMessage> {};
+struct Codec<skl::halo::HaloDeferredMessage> : DeferredFormatCodec<skl::halo::HaloDeferredMessage> {};
 
-}  // namespace quill
+}   // namespace quill
 
 namespace skl::halo {
 namespace {
@@ -81,17 +79,16 @@ using skl::epcd::Status;
 
 std::atomic<bool> g_runtime_active{false};
 
-Error halo_error(HaloError code) noexcept {
-    return make_error(code);
-}
+Error halo_error(HaloError code) noexcept { return make_error(code); }
 
 constexpr std::uint8_t KIND_LOGGER = 1;
 constexpr std::uint8_t KIND_SINK = 2;
 constexpr std::uint8_t KIND_FILTER = 3;
 
 constexpr std::uint64_t pack_handle(std::uint8_t kind, std::uint32_t index, std::uint32_t generation) noexcept {
-    return (static_cast<std::uint64_t>(kind) << 56) | (static_cast<std::uint64_t>(generation) << 24) |
-           static_cast<std::uint64_t>(index);
+    return (static_cast<std::uint64_t>(kind) << 56)
+         | (static_cast<std::uint64_t>(generation) << 24)
+         | static_cast<std::uint64_t>(index);
 }
 
 struct HandleParts {
@@ -102,9 +99,9 @@ struct HandleParts {
 
 constexpr HandleParts unpack_handle(std::uint64_t handle) noexcept {
     return HandleParts{
-        static_cast<std::uint8_t>((handle >> 56) & 0XFFu),
-        static_cast<std::uint32_t>(handle & 0X00FFFFFFu),
-        static_cast<std::uint32_t>((handle >> 24) & 0XFFFFFFFFu),
+        static_cast<std::uint8_t>((handle >> 56) & 0XFFU),
+        static_cast<std::uint32_t>(handle & 0X00FFFFFFU),
+        static_cast<std::uint32_t>((handle >> 24) & 0XFFFFFFFFU),
     };
 }
 
@@ -117,21 +114,14 @@ struct Slot {
 
 constexpr quill::LogLevel to_quill_level(Level level) noexcept {
     switch (level) {
-        case Level::trace:
-            return quill::LogLevel::TraceL3;
-        case Level::debug:
-            return quill::LogLevel::Debug;
-        case Level::info:
-            return quill::LogLevel::Info;
-        case Level::warn:
-            return quill::LogLevel::Warning;
-        case Level::error:
-            return quill::LogLevel::Error;
-        case Level::critical:
-            return quill::LogLevel::Critical;
+        case Level::trace:    return quill::LogLevel::TraceL3;
+        case Level::debug:    return quill::LogLevel::Debug;
+        case Level::info:     return quill::LogLevel::Info;
+        case Level::warn:     return quill::LogLevel::Warning;
+        case Level::error:    return quill::LogLevel::Error;
+        case Level::critical: return quill::LogLevel::Critical;
         case Level::off:
-        default:
-            return quill::LogLevel::None;
+        default:              return quill::LogLevel::None;
     }
 }
 
@@ -139,23 +129,16 @@ constexpr Level from_quill_level(quill::LogLevel level) noexcept {
     switch (level) {
         case quill::LogLevel::TraceL3:
         case quill::LogLevel::TraceL2:
-        case quill::LogLevel::TraceL1:
-            return Level::trace;
-        case quill::LogLevel::Debug:
-            return Level::debug;
+        case quill::LogLevel::TraceL1:   return Level::trace;
+        case quill::LogLevel::Debug:     return Level::debug;
         case quill::LogLevel::Info:
-        case quill::LogLevel::Notice:
-            return Level::info;
-        case quill::LogLevel::Warning:
-            return Level::warn;
-        case quill::LogLevel::Error:
-            return Level::error;
-        case quill::LogLevel::Critical:
-            return Level::critical;
+        case quill::LogLevel::Notice:    return Level::info;
+        case quill::LogLevel::Warning:   return Level::warn;
+        case quill::LogLevel::Error:     return Level::error;
+        case quill::LogLevel::Critical:  return Level::critical;
         case quill::LogLevel::Backtrace:
         case quill::LogLevel::None:
-        default:
-            return Level::trace;
+        default:                         return Level::trace;
     }
 }
 
@@ -167,8 +150,7 @@ struct SinkMetrics {
 
 struct FilterState {
     mutable std::mutex mutex;
-    std::shared_ptr<const std::vector<FilterDesc>> filters =
-        std::make_shared<const std::vector<FilterDesc>>();
+    std::shared_ptr<const std::vector<FilterDesc>> filters = std::make_shared<const std::vector<FilterDesc>>();
 };
 
 // Runs a plugin callback-filter on its own worker so a slow callback cannot
@@ -177,10 +159,10 @@ struct FilterState {
 // plugin code again.
 class CallbackFilterGate {
 public:
-    CallbackFilterGate(FilterCallback callback, std::uint32_t timeout_ms,
-                       std::shared_ptr<std::atomic<std::uint64_t>> timeout_counter)
+    CallbackFilterGate(
+        FilterCallback callback, std::uint32_t timeout_ms, std::shared_ptr<std::atomic<std::uint64_t>> timeout_counter)
         : state_(std::make_shared<State>())
-        , timeout_(std::chrono::milliseconds{timeout_ms == 0 ? 100u : timeout_ms})
+        , timeout_(std::chrono::milliseconds{timeout_ms == 0 ? 100U : timeout_ms})
         , timeouts_(std::move(timeout_counter)) {
         state_->callback = std::move(callback);
         worker_ = std::thread([state = state_] { run(state); });
@@ -210,7 +192,7 @@ public:
     }
 
     [[nodiscard]] bool invoke(std::string_view logger_name, Level level, std::string_view tags,
-                              std::string_view message, std::uint64_t timestamp) noexcept {
+        std::string_view message, std::uint64_t timestamp) noexcept {
         if (open_.load(std::memory_order_acquire)) return false;
         try {
             auto job = std::make_shared<Job>();
@@ -232,7 +214,7 @@ public:
             state_->condition.notify_one();
 
             std::unique_lock<std::mutex> job_lock{job->mutex};
-            bool const done = job->condition.wait_for(job_lock, timeout_, [&] { return job->done; });
+            const bool done = job->condition.wait_for(job_lock, timeout_, [&] { return job->done; });
             if (!done) {
                 open_.store(true, std::memory_order_release);
                 if (timeouts_) ++(*timeouts_);
@@ -288,8 +270,7 @@ private:
                 bool result = false;
                 if (state->callback) {
                     try {
-                        result = state->callback(job->logger_name, job->level, job->tags, job->message,
-                                                 job->timestamp);
+                        result = state->callback(job->logger_name, job->level, job->tags, job->message, job->timestamp);
                     } catch (...) {
                         result = false;
                     }
@@ -353,8 +334,7 @@ public:
             bucket.burst = effective_burst;
             buckets_[owner] = bucket;
             configured_.store(buckets_.size(), std::memory_order_release);
-        } catch (...) {
-        }
+        } catch (...) {}
     }
 
     [[nodiscard]] bool consume(std::uint64_t owner) noexcept {
@@ -366,10 +346,10 @@ public:
             auto it = buckets_.find(owner);
             if (it == buckets_.end()) return true;
             auto &bucket = it->second;
-            auto const now = std::chrono::steady_clock::now();
-            auto const elapsed = std::chrono::duration<double>(now - bucket.updated).count();
+            const auto now = std::chrono::steady_clock::now();
+            const auto elapsed = std::chrono::duration<double>(now - bucket.updated).count();
             if (elapsed > 0.0) {
-                auto const refill = elapsed * static_cast<double>(bucket.rate);
+                const auto refill = elapsed * static_cast<double>(bucket.rate);
                 bucket.tokens = std::min(static_cast<double>(bucket.burst), bucket.tokens + refill);
                 bucket.updated = now;
             }
@@ -394,10 +374,10 @@ public:
     EmergencyLane() = default;
     ~EmergencyLane() { stop(); }
 
-    EmergencyLane(EmergencyLane const &) = delete;
-    EmergencyLane &operator=(EmergencyLane const &) = delete;
+    EmergencyLane(const EmergencyLane &) = delete;
+    EmergencyLane &operator=(const EmergencyLane &) = delete;
 
-    bool start(Config const &config) {
+    bool start(const Config &config) {
         enabled_ = config.emergency_enabled;
         capacity_ = config.emergency_queue_capacity == 0 ? 1 : config.emergency_queue_capacity;
         if (!enabled_) return true;
@@ -453,8 +433,7 @@ public:
         if (worker_.joinable()) {
             try {
                 worker_.join();
-            } catch (...) {
-            }
+            } catch (...) {}
         }
         std::lock_guard<std::mutex> io_lock{io_mutex_};
         if (owns_file_ && file_ != nullptr) {
@@ -471,7 +450,7 @@ private:
     void write_line(std::string_view line) noexcept {
         std::lock_guard<std::mutex> io_lock{io_mutex_};
         auto *target = file_ != nullptr ? file_ : stderr;
-        auto const written = std::fwrite(line.data(), 1, line.size(), target);
+        const auto written = std::fwrite(line.data(), 1, line.size(), target);
         if (written == line.size()) {
             std::fputc('\n', target);
             std::fflush(target);
@@ -564,8 +543,7 @@ struct LoggerControl {
         try {
             std::lock_guard<std::mutex> lock{binding_mutex};
             binding = std::move(value);
-        } catch (...) {
-        }
+        } catch (...) {}
     }
 
     [[nodiscard]] std::shared_ptr<Binding> exchange_binding(std::shared_ptr<Binding> value) noexcept {
@@ -599,18 +577,19 @@ bool tag_list_contains(std::string_view tags, std::string_view required) noexcep
         }
         if (start >= tags.size()) break;
         std::size_t end = start;
-        while (end < tags.size() && tags[end] != ' ' && tags[end] != ',' && tags[end] != ';') ++end;
+        while (end < tags.size() && tags[end] != ' ' && tags[end] != ',' && tags[end] != ';')
+            ++end;
         if (tags.substr(start, end - start) == required) return true;
         start = end;
     }
     return false;
 }
 
-bool filter_applies(FilterDesc const &desc, std::string_view sink_name, std::string_view logger_name) noexcept {
+bool filter_applies(const FilterDesc &desc, std::string_view sink_name, std::string_view logger_name) noexcept {
     if (!desc.logger_prefix.empty() && !logger_name.starts_with(desc.logger_prefix)) return false;
     if (!desc.sink_names.empty()) {
         bool sink_match = false;
-        for (auto const &name : desc.sink_names) {
+        for (const auto &name : desc.sink_names) {
             if (name == sink_name) {
                 sink_match = true;
                 break;
@@ -621,7 +600,7 @@ bool filter_applies(FilterDesc const &desc, std::string_view sink_name, std::str
     return true;
 }
 
-bool filter_passes(FilterDesc const &desc, Level level, std::string_view tags) noexcept {
+bool filter_passes(const FilterDesc &desc, Level level, std::string_view tags) noexcept {
     return level_rank(level) >= level_rank(desc.min_level) && tag_list_contains(tags, desc.required_tag);
 }
 
@@ -632,25 +611,25 @@ public:
         , sink_name_(std::move(sink_name))
         , state_(std::move(state)) {}
 
-    bool filter(quill::MacroMetadata const *metadata, std::uint64_t log_timestamp,
-                std::string_view, std::string_view, std::string_view logger_name, quill::LogLevel log_level,
-                std::string_view log_message, std::string_view) noexcept override {
+    bool filter(const quill::MacroMetadata *metadata, std::uint64_t log_timestamp, std::string_view, std::string_view,
+        std::string_view logger_name, quill::LogLevel log_level, std::string_view log_message,
+        std::string_view) noexcept override {
         try {
             std::string_view tags;
             if (metadata != nullptr && metadata->tags() != nullptr) tags = metadata->tags();
-            Level const level = from_quill_level(log_level);
+            const Level level = from_quill_level(log_level);
 
             std::shared_ptr<const std::vector<FilterDesc>> filters;
             {
                 std::lock_guard<std::mutex> lock{state_->mutex};
                 filters = state_->filters;
             }
-            for (auto const &desc : *filters) {
+            for (const auto &desc : *filters) {
                 if (!filter_applies(desc, sink_name_, logger_name)) continue;
                 if (desc.callback) {
                     bool allowed = false;
                     if (desc.callback_gate) {
-                        auto const gate = std::static_pointer_cast<CallbackFilterGate>(desc.callback_gate);
+                        const auto gate = std::static_pointer_cast<CallbackFilterGate>(desc.callback_gate);
                         allowed = gate->invoke(logger_name, level, tags, log_message, log_timestamp);
                     } else {
                         try {
@@ -682,7 +661,7 @@ class CallbackSink final : public quill::Sink {
         std::mutex mutex;
         std::condition_variable condition;
         std::deque<std::string> queue;
-        std::size_t max_queue_size = 4096;
+        std::size_t max_queue_size = 4'096;
         bool stopping = false;
         bool abandoned = false;
         bool finished = false;
@@ -700,14 +679,13 @@ public:
 
     ~CallbackSink() override { (void)stop(std::chrono::milliseconds{0}); }
 
-    CallbackSink(CallbackSink const &) = delete;
-    CallbackSink &operator=(CallbackSink const &) = delete;
+    CallbackSink(const CallbackSink &) = delete;
+    CallbackSink &operator=(const CallbackSink &) = delete;
 
-    void write_log(quill::MacroMetadata const *, std::uint64_t, std::string_view,
-                   std::string_view, std::string const &, std::string_view,
-                   quill::LogLevel, std::string_view, std::string_view,
-                   std::vector<std::pair<std::string, std::string>> const *,
-                   std::string_view log_message, std::string_view) override {
+    void write_log(const quill::MacroMetadata *, std::uint64_t, std::string_view, std::string_view, const std::string &,
+        std::string_view, quill::LogLevel, std::string_view, std::string_view,
+        const std::vector<std::pair<std::string, std::string>> *, std::string_view log_message,
+        std::string_view) override {
         std::lock_guard<std::mutex> lock{state_->mutex};
         if (state_->stopping || state_->abandoned || state_->queue.size() >= state_->max_queue_size) {
             ++state_->metrics->dropped;
@@ -723,7 +701,7 @@ public:
     void flush_sink() override {}
 
     [[nodiscard]] bool wait_idle(std::chrono::milliseconds timeout) {
-        auto const target = state_->enqueued.load(std::memory_order_acquire);
+        const auto target = state_->enqueued.load(std::memory_order_acquire);
         std::unique_lock<std::mutex> lock{state_->mutex};
         return state_->condition.wait_for(
             lock, timeout, [&] { return state_->processed.load(std::memory_order_acquire) >= target; });
@@ -737,14 +715,13 @@ public:
         std::unique_lock<std::mutex> lock{state_->mutex};
         state_->stopping = true;
         state_->condition.notify_all();
-        bool const done = state_->condition.wait_for(lock, timeout, [&] { return state_->finished; });
+        const bool done = state_->condition.wait_for(lock, timeout, [&] { return state_->finished; });
         if (done) {
             lock.unlock();
             if (worker_.joinable()) {
                 try {
                     worker_.join();
-                } catch (...) {
-                }
+                } catch (...) {}
             }
             return true;
         }
@@ -754,8 +731,7 @@ public:
         if (worker_.joinable()) {
             try {
                 worker_.detach();
-            } catch (...) {
-            }
+            } catch (...) {}
         }
         return false;
     }
@@ -820,19 +796,17 @@ std::string make_quill_sink_name(std::string_view name, std::uint64_t serial) {
     return "skl.halo.sink." + std::string{name} + "." + std::to_string(serial);
 }
 
-void write_backend_error(std::string const &message) noexcept {
+void write_backend_error(const std::string &message) noexcept {
     try {
         std::fwrite(message.data(), 1, message.size(), stderr);
         std::fputc('\n', stderr);
         std::fflush(stderr);
-    } catch (...) {
-    }
+    } catch (...) {}
 }
 
-constexpr std::size_t MAX_RUNTIME_MESSAGE_BYTES = 64u * 1024u;
+constexpr std::size_t MAX_RUNTIME_MESSAGE_BYTES = 64U * 1'024U;
 
-Status format_runtime_message(std::string_view format, std::span<const LogArg> args,
-                              std::string &out) noexcept {
+Status format_runtime_message(std::string_view format, std::span<const LogArg> args, std::string &out) noexcept {
     try {
         out.clear();
         std::size_t arg_index = 0;
@@ -841,11 +815,11 @@ Status format_runtime_message(std::string_view format, std::span<const LogArg> a
             out.append(piece.data(), piece.size());
             return true;
         };
-        auto append_arg = [&](LogArg const &arg) -> Status {
+        auto append_arg = [&](const LogArg &arg) -> Status {
             switch (arg.kind) {
                 case LogArg::Kind::int64: {
                     char buffer[32];
-                    auto const result = std::to_chars(buffer, buffer + sizeof(buffer), arg.int64_value);
+                    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), arg.int64_value);
                     if (result.ec != std::errc{}) return halo_error(HaloError::internal_error);
                     if (!append(std::string_view{buffer, static_cast<std::size_t>(result.ptr - buffer)})) {
                         return halo_error(HaloError::message_too_large);
@@ -854,7 +828,7 @@ Status format_runtime_message(std::string_view format, std::span<const LogArg> a
                 }
                 case LogArg::Kind::uint64: {
                     char buffer[32];
-                    auto const result = std::to_chars(buffer, buffer + sizeof(buffer), arg.uint64_value);
+                    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), arg.uint64_value);
                     if (result.ec != std::errc{}) return halo_error(HaloError::internal_error);
                     if (!append(std::string_view{buffer, static_cast<std::size_t>(result.ptr - buffer)})) {
                         return halo_error(HaloError::message_too_large);
@@ -863,7 +837,7 @@ Status format_runtime_message(std::string_view format, std::span<const LogArg> a
                 }
                 case LogArg::Kind::float64: {
                     char buffer[64];
-                    auto const result = std::to_chars(buffer, buffer + sizeof(buffer), arg.float64_value);
+                    const auto result = std::to_chars(buffer, buffer + sizeof(buffer), arg.float64_value);
                     if (result.ec != std::errc{}) return halo_error(HaloError::internal_error);
                     if (!append(std::string_view{buffer, static_cast<std::size_t>(result.ptr - buffer)})) {
                         return halo_error(HaloError::message_too_large);
@@ -880,26 +854,25 @@ Status format_runtime_message(std::string_view format, std::span<const LogArg> a
                         return halo_error(HaloError::message_too_large);
                     }
                     return Status::success();
-                default:
-                    return halo_error(HaloError::invalid_argument);
+                default: return halo_error(HaloError::invalid_argument);
             }
         };
 
         std::size_t i = 0;
         while (i < format.size()) {
-            auto const c = format[i];
+            const auto c = format[i];
             if (c == '{') {
                 if (i + 1 < format.size() && format[i + 1] == '{') {
                     if (!append("{")) return halo_error(HaloError::message_too_large);
                     i += 2;
                     continue;
                 }
-                auto const close = format.find('}', i + 1);
+                const auto close = format.find('}', i + 1);
                 if (close == std::string_view::npos || close != i + 1) {
                     return halo_error(HaloError::invalid_argument);
                 }
                 if (arg_index >= args.size()) return halo_error(HaloError::invalid_argument);
-                auto const status = append_arg(args[arg_index++]);
+                const auto status = append_arg(args[arg_index++]);
                 if (!status.ok()) return status;
                 i = close + 1;
             } else if (c == '}') {
@@ -924,7 +897,7 @@ Status format_runtime_message(std::string_view format, std::span<const LogArg> a
     }
 }
 
-}  // namespace
+}   // namespace
 
 namespace {
 
@@ -938,7 +911,7 @@ Status validate_runtime_format(std::string_view format, std::size_t arg_count) n
                     i += 2;
                     continue;
                 }
-                auto const close = format.find('}', i + 1);
+                const auto close = format.find('}', i + 1);
                 if (close == std::string_view::npos || close != i + 1) {
                     return halo_error(HaloError::invalid_argument);
                 }
@@ -961,13 +934,13 @@ Status validate_runtime_format(std::string_view format, std::size_t arg_count) n
     }
 }
 
-}  // namespace
+}   // namespace
 
-Status format_deferred_message(HaloDeferredMessage const &message, std::string &out) noexcept {
+Status format_deferred_message(const HaloDeferredMessage &message, std::string &out) noexcept {
     std::array<LogArg, 8> views{};
-    auto const count = std::min<std::size_t>(message.arg_count, views.size());
+    const auto count = std::min<std::size_t>(message.arg_count, views.size());
     for (std::size_t i = 0; i < count; ++i) {
-        auto const &src = message.args[i];
+        const auto &src = message.args[i];
         auto &dst = views[i];
         dst.kind = src.kind;
         dst.int64_value = src.int64_value;
@@ -976,8 +949,7 @@ Status format_deferred_message(HaloDeferredMessage const &message, std::string &
         dst.bool_value = src.bool_value;
         dst.string_value = src.string_value;
     }
-    return format_runtime_message(message.format,
-                                  std::span<const LogArg>{views.data(), count}, out);
+    return format_runtime_message(message.format, std::span<const LogArg>{views.data(), count}, out);
 }
 
 struct Runtime::Impl {
@@ -1002,8 +974,7 @@ struct Runtime::Impl {
 
     std::shared_ptr<OwnerQuotaState> quota_state = std::make_shared<OwnerQuotaState>();
     std::shared_ptr<EmergencyLane> emergency = std::make_shared<EmergencyLane>();
-    std::shared_ptr<std::atomic<std::uint64_t>> filter_timeouts =
-        std::make_shared<std::atomic<std::uint64_t>>(0);
+    std::shared_ptr<std::atomic<std::uint64_t>> filter_timeouts = std::make_shared<std::atomic<std::uint64_t>>(0);
 
     std::uint64_t next_native_serial = 1;
     std::atomic<std::uint64_t> flush_timeouts{0};
@@ -1022,7 +993,7 @@ struct Runtime::Impl {
             if (!slots[i].used) {
                 auto &slot = slots[i];
                 slot.used = true;
-                if (slot.generation == 0XFFFFFFFFu) {
+                if (slot.generation == 0XFFFFFFFFU) {
                     slot.used = false;
                     continue;
                 }
@@ -1031,38 +1002,37 @@ struct Runtime::Impl {
                 return std::pair{i, slot.generation};
             }
         }
-        if (slots.size() >= 0X00FFFFFFu) {
+        if (slots.size() >= 0X00FFFFFFU) {
             return halo_error(HaloError::queue_overflow);
         }
-        auto const index = static_cast<std::uint32_t>(slots.size());
+        const auto index = static_cast<std::uint32_t>(slots.size());
         slots.push_back(Slot<T>{true, 1, nullptr});
-        return std::pair{index, 1u};
+        return std::pair{index, 1U};
     }
 
     template<typename T, typename Search>
-    static auto find_slot_locked(std::vector<Slot<T>> &slots, std::uint8_t kind, std::uint64_t handle,
-                                 Search &&search) -> Result<std::shared_ptr<T>> {
-        auto const parts = unpack_handle(handle);
+    static auto find_slot_locked(std::vector<Slot<T>> &slots, std::uint8_t kind, std::uint64_t handle, Search &&search)
+        -> Result<std::shared_ptr<T>> {
+        const auto parts = unpack_handle(handle);
         if (parts.kind != kind) return halo_error(HaloError::wrong_handle_kind);
         if (parts.index >= slots.size()) return halo_error(HaloError::invalid_handle);
         auto &slot = slots[parts.index];
         if (!slot.used) {
-            return slot.generation != 0 && slot.generation != parts.generation
-                       ? halo_error(HaloError::stale_generation)
-                       : halo_error(HaloError::invalid_handle);
+            return slot.generation != 0 && slot.generation != parts.generation ? halo_error(HaloError::stale_generation)
+                                                                               : halo_error(HaloError::invalid_handle);
         }
         if (slot.generation != parts.generation) return halo_error(HaloError::stale_generation);
         if (!search(slot)) return halo_error(HaloError::not_found);
         return std::static_pointer_cast<T>(slot.object);
     }
 
-    Result<BuiltSink> build_sink_native(SinkDesc const &desc) {
+    Result<BuiltSink> build_sink_native(const SinkDesc &desc) {
         if (desc.kind == SinkDesc::Kind::callback && !desc.callback) {
             return halo_error(HaloError::invalid_argument);
         }
 
-        auto const serial = next_native_serial++;
-        auto const quill_name = make_quill_sink_name(desc.name, serial);
+        const auto serial = next_native_serial++;
+        const auto quill_name = make_quill_sink_name(desc.name, serial);
         auto metrics = std::make_shared<SinkMetrics>();
         std::shared_ptr<quill::Sink> sink;
         std::shared_ptr<CallbackSink> callback_sink;
@@ -1097,24 +1067,22 @@ struct Runtime::Impl {
                     cfg.set_open_mode(desc.append ? "a" : "w");
                     if (desc.max_file_size != 0) cfg.set_rotation_max_file_size(desc.max_file_size);
                     if (desc.max_backup_files != 0) cfg.set_max_backup_files(desc.max_backup_files);
-                    sink = skl::halo::detail::QuillFrontend::create_sink<quill::RotatingFileSink>(
-                        desc.path, cfg);
+                    sink = skl::halo::detail::QuillFrontend::create_sink<quill::RotatingFileSink>(desc.path, cfg);
                     break;
                 }
                 case SinkDesc::Kind::null_sink:
                     sink = skl::halo::detail::QuillFrontend::create_sink<quill::NullSink>(quill_name);
                     break;
                 case SinkDesc::Kind::callback:
-                    sink = skl::halo::detail::QuillFrontend::create_sink<CallbackSink>(
-                        quill_name, desc.callback, metrics);
+                    sink =
+                        skl::halo::detail::QuillFrontend::create_sink<CallbackSink>(quill_name, desc.callback, metrics);
                     callback_sink = std::static_pointer_cast<CallbackSink>(sink);
                     break;
-                default:
-                    return halo_error(HaloError::invalid_argument);
+                default: return halo_error(HaloError::invalid_argument);
             }
-        } catch (std::filesystem::filesystem_error const &) {
+        } catch (const std::filesystem::filesystem_error &) {
             return halo_error(HaloError::io_error);
-        } catch (quill::QuillError const &) {
+        } catch (const quill::QuillError &) {
             return halo_error(HaloError::io_error);
         } catch (...) {
             return halo_error(HaloError::internal_error);
@@ -1124,19 +1092,19 @@ struct Runtime::Impl {
 
         try {
             sink->set_log_level_filter(to_quill_level(desc.min_level));
-            sink->add_filter(std::make_unique<HaloPolicyFilter>(
-                "skl.halo.policy." + quill_name, desc.name, filter_state));
-        } catch (quill::QuillError const &) {
+            sink->add_filter(
+                std::make_unique<HaloPolicyFilter>("skl.halo.policy." + quill_name, desc.name, filter_state));
+        } catch (const quill::QuillError &) {
             return halo_error(HaloError::internal_error);
         }
 
         return BuiltSink{std::move(sink), std::move(callback_sink), std::move(metrics)};
     }
 
-    Result<std::vector<std::shared_ptr<quill::Sink>>> resolve_sinks_locked(LoggerDesc const &desc) {
+    Result<std::vector<std::shared_ptr<quill::Sink>>> resolve_sinks_locked(const LoggerDesc &desc) {
         std::vector<std::shared_ptr<SinkEntry>> selected_sinks;
         auto resolve_sink = [&](std::string_view name) -> Result<std::shared_ptr<SinkEntry>> {
-            for (auto const &slot : sink_slots) {
+            for (const auto &slot : sink_slots) {
                 if (slot.used && slot.object && slot.object->desc.name == name) {
                     return slot.object;
                 }
@@ -1145,7 +1113,7 @@ struct Runtime::Impl {
         };
 
         if (!desc.sink_names.empty()) {
-            for (auto const &name : desc.sink_names) {
+            for (const auto &name : desc.sink_names) {
                 auto result = resolve_sink(name);
                 if (!result) return result.error();
                 if (result.value()->desc.owner != 0 && result.value()->desc.owner != desc.owner) {
@@ -1156,7 +1124,7 @@ struct Runtime::Impl {
         } else if (desc.inherit_default_sinks) {
             bool inherited_from_parent = false;
             if (!desc.parent.empty()) {
-                for (auto const &slot : logger_slots) {
+                for (const auto &slot : logger_slots) {
                     if (slot.used && slot.object && slot.object->name == desc.parent) {
                         auto parent_binding = slot.object->load_binding();
                         if (parent_binding) {
@@ -1169,8 +1137,8 @@ struct Runtime::Impl {
                 }
             }
             if (!inherited_from_parent) {
-                for (auto const id : default_sink_ids) {
-                    for (auto const &slot : sink_slots) {
+                for (const auto id : default_sink_ids) {
+                    for (const auto &slot : sink_slots) {
                         if (slot.used && slot.object && slot.object->id == id) {
                             selected_sinks.push_back(slot.object);
                             break;
@@ -1183,24 +1151,24 @@ struct Runtime::Impl {
         if (selected_sinks.empty()) return halo_error(HaloError::invalid_argument);
         std::vector<std::shared_ptr<quill::Sink>> quill_sinks;
         quill_sinks.reserve(selected_sinks.size());
-        for (auto const &entry : selected_sinks) quill_sinks.push_back(entry->sink);
+        for (const auto &entry : selected_sinks)
+            quill_sinks.push_back(entry->sink);
         return quill_sinks;
     }
 
     Result<std::shared_ptr<Binding>> create_binding_locked(
-        std::shared_ptr<LoggerControl> const &control,
-        std::vector<std::shared_ptr<quill::Sink>> quill_sinks) {
+        const std::shared_ptr<LoggerControl> &control, std::vector<std::shared_ptr<quill::Sink>> quill_sinks) {
         quill::PatternFormatterOptions pattern_options;
-        auto const &pattern = control->pattern.empty() ? config.log_pattern : control->pattern;
+        const auto &pattern = control->pattern.empty() ? config.log_pattern : control->pattern;
         if (!pattern.empty()) pattern_options = quill::PatternFormatterOptions{pattern};
 
         skl::halo::detail::QuillLogger *native_logger = nullptr;
-        auto const level = static_cast<Level>(control->threshold.load(std::memory_order_acquire));
+        const auto level = static_cast<Level>(control->threshold.load(std::memory_order_acquire));
         try {
             native_logger = skl::halo::detail::QuillFrontend::create_logger(
                 control->name, quill_sinks, pattern_options, quill::ClockSourceType::Tsc);
             if (native_logger != nullptr) native_logger->set_log_level(to_quill_level(level));
-        } catch (quill::QuillError const &) {
+        } catch (const quill::QuillError &) {
             return halo_error(HaloError::conflict);
         } catch (...) {
             return halo_error(HaloError::internal_error);
@@ -1213,17 +1181,18 @@ struct Runtime::Impl {
         return binding;
     }
 
-    Status rebuild_logger_control_locked(std::shared_ptr<LoggerControl> const &control,
-                                         std::vector<std::shared_ptr<quill::Sink>> new_sinks) {
+    Status rebuild_logger_control_locked(
+        const std::shared_ptr<LoggerControl> &control, std::vector<std::shared_ptr<quill::Sink>> new_sinks) {
         control->rebuilding.store(true, std::memory_order_release);
         auto old = control->exchange_binding(nullptr);
 
         if (old && old->logger != nullptr) {
-            while (old.use_count() > 1) std::this_thread::yield();
+            while (old.use_count() > 1)
+                std::this_thread::yield();
             try {
                 old->logger->flush_log();
                 skl::halo::detail::QuillFrontend::remove_logger_blocking(old->logger);
-            } catch (quill::QuillError const &) {
+            } catch (const quill::QuillError &) {
                 control->store_binding(old);
                 control->rebuilding.store(false, std::memory_order_release);
                 return halo_error(HaloError::backend_thread_forbidden);
@@ -1250,7 +1219,7 @@ struct Runtime::Impl {
 
     Result<SinkId> create_sink_locked(SinkDesc desc, bool default_route) {
         if (desc.name.empty()) return halo_error(HaloError::invalid_argument);
-        for (auto const &slot : sink_slots) {
+        for (const auto &slot : sink_slots) {
             if (slot.used && slot.object && slot.object->desc.name == desc.name) {
                 return halo_error(HaloError::conflict);
             }
@@ -1278,14 +1247,14 @@ struct Runtime::Impl {
 
     Result<std::shared_ptr<void>> create_logger_locked(LoggerDesc desc) {
         if (desc.name.empty()) return halo_error(HaloError::invalid_argument);
-        for (auto const &slot : logger_slots) {
+        for (const auto &slot : logger_slots) {
             if (slot.used && slot.object && slot.object->name == desc.name) {
                 return halo_error(HaloError::conflict);
             }
         }
         if (!desc.parent.empty()) {
             bool parent_found = false;
-            for (auto const &slot : logger_slots) {
+            for (const auto &slot : logger_slots) {
                 if (slot.used && slot.object && slot.object->name == desc.parent) {
                     parent_found = true;
                     break;
@@ -1314,8 +1283,7 @@ struct Runtime::Impl {
         if (!allocated) {
             try {
                 skl::halo::detail::QuillFrontend::remove_logger_blocking(binding.value()->logger);
-            } catch (...) {
-            }
+            } catch (...) {}
             return allocated.error();
         }
         auto [index, generation] = allocated.value();
@@ -1327,7 +1295,7 @@ struct Runtime::Impl {
     }
 
     Status reconfigure_logger_locked(LoggerId id, LoggerDesc desc) {
-        auto result = find_slot_locked(logger_slots, KIND_LOGGER, id, [](auto const &) { return true; });
+        auto result = find_slot_locked(logger_slots, KIND_LOGGER, id, [](const auto &) { return true; });
         if (!result) return result.error();
         auto control = result.value();
 
@@ -1336,7 +1304,7 @@ struct Runtime::Impl {
         if (!desc.parent.empty()) {
             if (desc.parent == control->name) return halo_error(HaloError::invalid_argument);
             bool parent_found = false;
-            for (auto const &slot : logger_slots) {
+            for (const auto &slot : logger_slots) {
                 if (slot.used && slot.object && slot.object->name == desc.parent) {
                     parent_found = true;
                     break;
@@ -1348,10 +1316,10 @@ struct Runtime::Impl {
         auto resolved = resolve_sinks_locked(desc);
         if (!resolved) return resolved.error();
 
-        auto const old_threshold = control->threshold.load(std::memory_order_acquire);
-        auto const old_parent = control->parent;
-        auto const old_pattern = control->pattern;
-        auto const old_owner = control->owner;
+        const auto old_threshold = control->threshold.load(std::memory_order_acquire);
+        const auto old_parent = control->parent;
+        const auto old_pattern = control->pattern;
+        const auto old_owner = control->owner;
 
         control->threshold.store(static_cast<std::uint8_t>(desc.level), std::memory_order_release);
         if (!desc.pattern.empty()) control->pattern = desc.pattern;
@@ -1375,9 +1343,8 @@ struct Runtime::Impl {
         if (parts.index >= sink_slots.size()) return halo_error(HaloError::invalid_handle);
         auto &slot = sink_slots[parts.index];
         if (!slot.used || !slot.object) {
-            return slot.generation != 0 && slot.generation != parts.generation
-                       ? halo_error(HaloError::stale_generation)
-                       : halo_error(HaloError::invalid_handle);
+            return slot.generation != 0 && slot.generation != parts.generation ? halo_error(HaloError::stale_generation)
+                                                                               : halo_error(HaloError::invalid_handle);
         }
         if (slot.generation != parts.generation) return halo_error(HaloError::stale_generation);
 
@@ -1389,10 +1356,9 @@ struct Runtime::Impl {
         auto built = build_sink_native(desc);
         if (!built) return built.error();
 
-        auto const old_sink = entry->sink;
-        std::vector<std::pair<std::shared_ptr<LoggerControl>, std::vector<std::shared_ptr<quill::Sink>>>>
-            affected;
-        for (auto const &logger_slot : logger_slots) {
+        const auto old_sink = entry->sink;
+        std::vector<std::pair<std::shared_ptr<LoggerControl>, std::vector<std::shared_ptr<quill::Sink>>>> affected;
+        for (const auto &logger_slot : logger_slots) {
             if (!logger_slot.used || !logger_slot.object) continue;
             auto control = logger_slot.object;
             auto binding = control->load_binding();
@@ -1400,7 +1366,7 @@ struct Runtime::Impl {
             bool uses_sink = false;
             std::vector<std::shared_ptr<quill::Sink>> replaced;
             replaced.reserve(binding->sinks.size());
-            for (auto const &sink : binding->sinks) {
+            for (const auto &sink : binding->sinks) {
                 if (sink.get() == old_sink.get()) {
                     uses_sink = true;
                     replaced.push_back(built.value().sink);
@@ -1451,8 +1417,8 @@ struct Runtime::Impl {
         if (!removed_filter_names.empty()) {
             std::lock_guard<std::mutex> filter_lock{filter_state->mutex};
             auto next = std::make_shared<std::vector<FilterDesc>>(*filter_state->filters);
-            std::erase_if(*next, [&](FilterDesc const &desc) {
-                for (auto const &name : removed_filter_names) {
+            std::erase_if(*next, [&](const FilterDesc &desc) {
+                for (const auto &name : removed_filter_names) {
                     if (desc.name == name) return true;
                 }
                 return false;
@@ -1460,12 +1426,13 @@ struct Runtime::Impl {
             filter_state->filters = std::move(next);
         }
 
-        for (auto const &binding : old_bindings) {
-            while (binding.use_count() > 1) std::this_thread::yield();
+        for (const auto &binding : old_bindings) {
+            while (binding.use_count() > 1)
+                std::this_thread::yield();
             try {
                 binding->logger->flush_log();
                 skl::halo::detail::QuillFrontend::remove_logger_blocking(binding->logger);
-            } catch (quill::QuillError const &) {
+            } catch (const quill::QuillError &) {
                 return halo_error(HaloError::backend_thread_forbidden);
             } catch (...) {
                 return halo_error(HaloError::internal_error);
@@ -1475,14 +1442,14 @@ struct Runtime::Impl {
         // Sinks with the same owner are removed after the owner's loggers are
         // gone. A logger from another owner cannot reference them due to the
         // ownership check in resolve_sinks_locked().
-        for (auto const &logger_slot : logger_slots) {
+        for (const auto &logger_slot : logger_slots) {
             if (!logger_slot.used || !logger_slot.object) continue;
             auto binding = logger_slot.object->load_binding();
             if (!binding) continue;
-            for (auto const &sink_slot : sink_slots) {
+            for (const auto &sink_slot : sink_slots) {
                 if (!sink_slot.used || !sink_slot.object) continue;
                 if (sink_slot.object->desc.owner != owner) continue;
-                for (auto const &sink : binding->sinks) {
+                for (const auto &sink : binding->sinks) {
                     if (sink.get() == sink_slot.object->sink.get()) {
                         return halo_error(HaloError::conflict);
                     }
@@ -1497,7 +1464,8 @@ struct Runtime::Impl {
             slot.object.reset();
             slot.used = false;
         }
-        for (auto const id : removed_sink_ids) std::erase(default_sink_ids, id);
+        for (const auto id : removed_sink_ids)
+            std::erase(default_sink_ids, id);
         return Status::success();
     }
 
@@ -1531,7 +1499,7 @@ bool Logger::should_log(Level level) const noexcept {
     if (!control || !control->active.load(std::memory_order_acquire)) return false;
     if (!control->runtime_running || !control->runtime_running->load(std::memory_order_acquire)) return false;
     if (!is_event_level(level)) return false;
-    auto const threshold = control->threshold.load(std::memory_order_acquire);
+    const auto threshold = control->threshold.load(std::memory_order_acquire);
     return level_rank(level) >= threshold;
 }
 
@@ -1585,8 +1553,8 @@ void Logger::record_quota_drop() const noexcept {
     if (control) control->metrics->quota_dropped.fetch_add(1, std::memory_order_relaxed);
 }
 
-Status Logger::log_runtime(Level level, std::string_view tags, std::string_view format,
-                           std::span<const LogArg> args) const noexcept {
+Status Logger::log_runtime(
+    Level level, std::string_view tags, std::string_view format, std::span<const LogArg> args) const noexcept {
     try {
         if (!state_) return halo_error(HaloError::invalid_handle);
         auto *control = static_cast<LoggerControl *>(state_.get());
@@ -1599,7 +1567,7 @@ Status Logger::log_runtime(Level level, std::string_view tags, std::string_view 
 
         if (args.size() > 8) return halo_error(HaloError::invalid_argument);
 
-        auto const emit_preformatted_normal = [&](std::string const &message) -> Status {
+        const auto emit_preformatted_normal = [&](const std::string &message) -> Status {
             auto native_pin = pin();
             if (!native_pin) {
                 record_drop();
@@ -1630,8 +1598,8 @@ Status Logger::log_runtime(Level level, std::string_view tags, std::string_view 
             return queued ? Status::success() : halo_error(HaloError::queue_overflow);
         };
 
-        auto const emit_normal = [&]() -> Status {
-            auto const valid = validate_runtime_format(format, args.size());
+        const auto emit_normal = [&]() -> Status {
+            const auto valid = validate_runtime_format(format, args.size());
             if (!valid.ok()) return valid;
             if (format.size() > MAX_RUNTIME_MESSAGE_BYTES) return halo_error(HaloError::message_too_large);
 
@@ -1640,7 +1608,7 @@ Status Logger::log_runtime(Level level, std::string_view tags, std::string_view 
                 deferred.format.assign(format.data(), format.size());
                 deferred.arg_count = static_cast<std::uint32_t>(args.size());
                 for (std::size_t i = 0; i < args.size(); ++i) {
-                    auto const &src = args[i];
+                    const auto &src = args[i];
                     auto &dst = deferred.args[i];
                     dst.kind = src.kind;
                     dst.int64_value = src.int64_value;
@@ -1680,14 +1648,7 @@ Status Logger::log_runtime(Level level, std::string_view tags, std::string_view 
             bool queued = false;
             try {
                 queued = native->template log_statement_runtime_metadata<false>(
-                    &metadata,
-                    "{}",
-                    "",
-                    "",
-                    tags_copy.c_str(),
-                    0,
-                    to_quill_level(level),
-                    std::move(deferred));
+                    &metadata, "{}", "", "", tags_copy.c_str(), 0, to_quill_level(level), std::move(deferred));
             } catch (...) {
                 queued = false;
             }
@@ -1697,18 +1658,18 @@ Status Logger::log_runtime(Level level, std::string_view tags, std::string_view 
 
         if (level == Level::critical) {
             std::string message;
-            auto const formatted = format_runtime_message(format, args, message);
+            const auto formatted = format_runtime_message(format, args, message);
             if (!formatted.ok()) return formatted;
-            bool const emergency = emit_critical(tags, message);
+            const bool emergency = emit_critical(tags, message);
             bool normal = false;
             if (level_rank(level) >= control->threshold.load(std::memory_order_acquire)) {
-                auto const status = emit_preformatted_normal(message);
+                const auto status = emit_preformatted_normal(message);
                 normal = status.ok();
             }
             return (emergency || normal) ? Status::success() : halo_error(HaloError::disabled);
         }
 
-        auto const threshold = control->threshold.load(std::memory_order_acquire);
+        const auto threshold = control->threshold.load(std::memory_order_acquire);
         if (level_rank(level) < threshold) {
             ++control->metrics->filtered;
             return Status::success();
@@ -1755,8 +1716,7 @@ Runtime::~Runtime() {
     if (impl_) {
         try {
             (void)shutdown(std::chrono::milliseconds{100});
-        } catch (...) {
-        }
+        } catch (...) {}
     }
 }
 
@@ -1794,14 +1754,14 @@ Status Runtime::start() {
     if (impl_->state == Impl::State::started) return halo_error(HaloError::already_started);
     if (impl_->state != Impl::State::created) return halo_error(HaloError::disabled);
 
-    for (auto const &desc : impl_->config.default_sinks) {
+    for (const auto &desc : impl_->config.default_sinks) {
         auto result = impl_->create_sink_locked(desc, true);
         if (!result) {
             return result.error();
         }
     }
 
-    for (auto const &quota : impl_->config.owner_quotas) {
+    for (const auto &quota : impl_->config.owner_quotas) {
         impl_->quota_state->configure(quota.owner, quota.max_events_per_second, quota.burst);
     }
 
@@ -1813,12 +1773,12 @@ Status Runtime::start() {
         quill::BackendOptions options;
         options.thread_name = impl_->config.backend_thread_name;
         auto counter = impl_->backend_errors;
-        options.error_notifier = [counter](std::string const &message) {
+        options.error_notifier = [counter](const std::string &message) {
             ++counter->count;
             write_backend_error(message);
         };
         quill::Backend::start(options);
-    } catch (quill::QuillError const &) {
+    } catch (const quill::QuillError &) {
         impl_->emergency->stop();
         return halo_error(HaloError::already_started);
     } catch (...) {
@@ -1826,8 +1786,7 @@ Status Runtime::start() {
         return halo_error(HaloError::internal_error);
     }
 
-    if (!impl_->config.default_sinks.empty() &&
-        impl_->config.default_level != Level::info) {
+    if (!impl_->config.default_sinks.empty() && impl_->config.default_level != Level::info) {
         // No implicit root logger exists in phase 1; the level is carried by
         // explicit LoggerDesc instances.
     }
@@ -1874,10 +1833,10 @@ Status Runtime::shutdown(std::chrono::milliseconds timeout) {
     }
 
     bool timed_out = false;
-    auto const deadline = std::chrono::steady_clock::now() + timeout;
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
 
     // Wait for in-flight frontend pins to drop before removing Quill loggers.
-    for (auto const &binding : old_bindings) {
+    for (const auto &binding : old_bindings) {
         while (binding.use_count() > 1) {
             if (std::chrono::steady_clock::now() >= deadline) {
                 timed_out = true;
@@ -1886,15 +1845,14 @@ Status Runtime::shutdown(std::chrono::milliseconds timeout) {
         }
     }
 
-    for (auto const &binding : old_bindings) {
+    for (const auto &binding : old_bindings) {
         if (binding && binding->logger != nullptr) {
             try {
                 binding->logger->flush_log();
-            } catch (...) {
-            }
+            } catch (...) {}
             try {
                 skl::halo::detail::QuillFrontend::remove_logger_blocking(binding->logger);
-            } catch (quill::QuillError const &) {
+            } catch (const quill::QuillError &) {
                 // Backend may already be stopping or called from a callback;
                 // caller misuse is handled by the status path below.
                 timed_out = true;
@@ -1904,17 +1862,17 @@ Status Runtime::shutdown(std::chrono::milliseconds timeout) {
         }
     }
 
-    for (auto const &sink : callback_sinks) {
-        auto const remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
-            deadline - std::chrono::steady_clock::now());
+    for (const auto &sink : callback_sinks) {
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
         if (!sink->wait_idle(remaining.count() > 0 ? remaining : std::chrono::milliseconds{0})) {
             timed_out = true;
         }
     }
 
     {
-        auto const remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
-            deadline - std::chrono::steady_clock::now());
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
         if (!impl_->emergency->flush(remaining.count() > 0 ? remaining : std::chrono::milliseconds{0})) {
             timed_out = true;
         }
@@ -1930,9 +1888,9 @@ Status Runtime::shutdown(std::chrono::milliseconds timeout) {
     // Keep sink bindings alive until after Backend::stop() has flushed them.
     old_bindings.clear();
 
-    for (auto const &sink : callback_sinks) {
-        auto const remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
-            deadline - std::chrono::steady_clock::now());
+    for (const auto &sink : callback_sinks) {
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
         if (!sink->stop(remaining.count() > 0 ? remaining : std::chrono::milliseconds{0})) {
             timed_out = true;
         }
@@ -1960,8 +1918,7 @@ Result<Logger> Runtime::get_logger(LoggerId id) const {
     if (!impl_) return halo_error(HaloError::not_initialized);
     std::lock_guard<std::mutex> lock{impl_->mutex};
     if (impl_->state != Impl::State::started) return halo_error(HaloError::not_initialized);
-    auto result = Impl::find_slot_locked(
-        impl_->logger_slots, KIND_LOGGER, id, [](auto const &) { return true; });
+    auto result = Impl::find_slot_locked(impl_->logger_slots, KIND_LOGGER, id, [](const auto &) { return true; });
     if (!result) return result.error();
     return RuntimeImplAccess::make_logger(std::static_pointer_cast<void>(result.value()));
 }
@@ -2003,7 +1960,7 @@ Result<FilterId> Runtime::create_filter(FilterDesc desc) {
     std::lock_guard<std::mutex> lock{impl_->mutex};
     if (impl_->state != Impl::State::started) return halo_error(HaloError::not_initialized);
 
-    for (auto const &slot : impl_->filter_slots) {
+    for (const auto &slot : impl_->filter_slots) {
         if (slot.used && slot.object && slot.object->desc.name == desc.name) {
             return halo_error(HaloError::conflict);
         }
@@ -2017,8 +1974,8 @@ Result<FilterId> Runtime::create_filter(FilterDesc desc) {
     entry->id = pack_handle(KIND_FILTER, index, generation);
     entry->desc = std::move(desc);
     if (entry->desc.callback) {
-        entry->desc.callback_gate = std::make_shared<CallbackFilterGate>(
-            entry->desc.callback, entry->desc.timeout_ms, impl_->filter_timeouts);
+        entry->desc.callback_gate =
+            std::make_shared<CallbackFilterGate>(entry->desc.callback, entry->desc.timeout_ms, impl_->filter_timeouts);
     }
     impl_->filter_slots[index].object = entry;
 
@@ -2044,9 +2001,8 @@ Status Runtime::destroy_logger(LoggerId id) {
         if (parts.index >= impl_->logger_slots.size()) return halo_error(HaloError::invalid_handle);
         auto &slot = impl_->logger_slots[parts.index];
         if (!slot.used) {
-            return slot.generation != 0 && slot.generation != parts.generation
-                       ? halo_error(HaloError::stale_generation)
-                       : halo_error(HaloError::invalid_handle);
+            return slot.generation != 0 && slot.generation != parts.generation ? halo_error(HaloError::stale_generation)
+                                                                               : halo_error(HaloError::invalid_handle);
         }
         if (slot.generation != parts.generation) return halo_error(HaloError::stale_generation);
         control = slot.object;
@@ -2060,11 +2016,12 @@ Status Runtime::destroy_logger(LoggerId id) {
     old = control->exchange_binding(nullptr);
 
     if (old && old->logger != nullptr) {
-        while (old.use_count() > 1) std::this_thread::yield();
+        while (old.use_count() > 1)
+            std::this_thread::yield();
         try {
             old->logger->flush_log();
             skl::halo::detail::QuillFrontend::remove_logger_blocking(old->logger);
-        } catch (quill::QuillError const &) {
+        } catch (const quill::QuillError &) {
             return halo_error(HaloError::backend_thread_forbidden);
         } catch (...) {
             return halo_error(HaloError::internal_error);
@@ -2083,19 +2040,18 @@ Status Runtime::destroy_sink(SinkId id) {
     if (parts.index >= impl_->sink_slots.size()) return halo_error(HaloError::invalid_handle);
     auto &slot = impl_->sink_slots[parts.index];
     if (!slot.used) {
-        return slot.generation != 0 && slot.generation != parts.generation
-                   ? halo_error(HaloError::stale_generation)
-                   : halo_error(HaloError::invalid_handle);
+        return slot.generation != 0 && slot.generation != parts.generation ? halo_error(HaloError::stale_generation)
+                                                                           : halo_error(HaloError::invalid_handle);
     }
     if (slot.generation != parts.generation) return halo_error(HaloError::stale_generation);
     if (!slot.object) return halo_error(HaloError::invalid_handle);
 
-    auto const name = slot.object->desc.name;
-    for (auto const &logger_slot : impl_->logger_slots) {
+    const auto name = slot.object->desc.name;
+    for (const auto &logger_slot : impl_->logger_slots) {
         if (!logger_slot.used || !logger_slot.object) continue;
         auto binding = logger_slot.object->load_binding();
         if (!binding) continue;
-        for (auto const &sink : binding->sinks) {
+        for (const auto &sink : binding->sinks) {
             if (sink.get() == slot.object->sink.get()) {
                 return halo_error(HaloError::conflict);
             }
@@ -2119,9 +2075,8 @@ Status Runtime::destroy_filter(FilterId id) {
     if (parts.index >= impl_->filter_slots.size()) return halo_error(HaloError::invalid_handle);
     auto &slot = impl_->filter_slots[parts.index];
     if (!slot.used) {
-        return slot.generation != 0 && slot.generation != parts.generation
-                   ? halo_error(HaloError::stale_generation)
-                   : halo_error(HaloError::invalid_handle);
+        return slot.generation != 0 && slot.generation != parts.generation ? halo_error(HaloError::stale_generation)
+                                                                           : halo_error(HaloError::invalid_handle);
     }
     if (slot.generation != parts.generation) return halo_error(HaloError::stale_generation);
 
@@ -2131,7 +2086,7 @@ Status Runtime::destroy_filter(FilterId id) {
 
     std::lock_guard<std::mutex> filter_lock{impl_->filter_state->mutex};
     auto next = std::make_shared<std::vector<FilterDesc>>(*impl_->filter_state->filters);
-    std::erase_if(*next, [&](FilterDesc const &desc) { return desc.name == name; });
+    std::erase_if(*next, [&](const FilterDesc &desc) { return desc.name == name; });
     impl_->filter_state->filters = std::move(next);
     return Status::success();
 }
@@ -2139,7 +2094,7 @@ Status Runtime::destroy_filter(FilterId id) {
 std::optional<Logger> Runtime::find_logger(std::string_view name) const {
     if (!impl_) return std::nullopt;
     std::lock_guard<std::mutex> lock{impl_->mutex};
-    for (auto const &slot : impl_->logger_slots) {
+    for (const auto &slot : impl_->logger_slots) {
         if (slot.used && slot.object && slot.object->name == name) {
             return Logger{std::static_pointer_cast<void>(slot.object)};
         }
@@ -2155,8 +2110,7 @@ Status Runtime::set_level(LoggerId id, Level level) {
     {
         std::lock_guard<std::mutex> lock{impl_->mutex};
         if (impl_->state != Impl::State::started) return halo_error(HaloError::not_initialized);
-        auto result = Impl::find_slot_locked(
-            impl_->logger_slots, KIND_LOGGER, id, [](auto const &) { return true; });
+        auto result = Impl::find_slot_locked(impl_->logger_slots, KIND_LOGGER, id, [](const auto &) { return true; });
         if (!result) return result.error();
         control = result.value();
     }
@@ -2173,10 +2127,9 @@ Result<Level> Runtime::effective_level(LoggerId id) const {
     if (!impl_) return halo_error(HaloError::not_initialized);
     std::lock_guard<std::mutex> lock{impl_->mutex};
     if (impl_->state != Impl::State::started) return halo_error(HaloError::not_initialized);
-    auto result = Impl::find_slot_locked(
-        impl_->logger_slots, KIND_LOGGER, id, [](auto const &) { return true; });
+    auto result = Impl::find_slot_locked(impl_->logger_slots, KIND_LOGGER, id, [](const auto &) { return true; });
     if (!result) return result.error();
-    auto const raw = result.value()->threshold.load(std::memory_order_acquire);
+    const auto raw = result.value()->threshold.load(std::memory_order_acquire);
     if (raw > static_cast<std::uint8_t>(Level::off)) return Level::off;
     return static_cast<Level>(raw);
 }
@@ -2208,31 +2161,31 @@ Status Runtime::flush(FlushScope scope, std::chrono::milliseconds timeout) {
 
         if (scope.kind == FlushKind::logger) {
             auto result = Impl::find_slot_locked(
-                impl_->logger_slots, KIND_LOGGER, scope.logger, [](auto const &) { return true; });
+                impl_->logger_slots, KIND_LOGGER, scope.logger, [](const auto &) { return true; });
             if (!result) return result.error();
             controls.push_back(result.value());
         } else {
-            for (auto const &slot : impl_->logger_slots) {
+            for (const auto &slot : impl_->logger_slots) {
                 if (slot.used && slot.object) controls.push_back(slot.object);
             }
         }
 
         if (scope.kind == FlushKind::all) {
-            for (auto const &slot : impl_->sink_slots) {
+            for (const auto &slot : impl_->sink_slots) {
                 if (slot.used && slot.object && slot.object->callback_sink) {
                     callbacks.push_back(slot.object->callback_sink);
                 }
             }
         } else {
-            for (auto const &control : controls) {
+            for (const auto &control : controls) {
                 auto binding = control->load_binding();
                 if (!binding) continue;
-                for (auto const &sink : binding->sinks) {
-                    for (auto const &slot : impl_->sink_slots) {
+                for (const auto &sink : binding->sinks) {
+                    for (const auto &slot : impl_->sink_slots) {
                         if (!slot.used || !slot.object || !slot.object->callback_sink) continue;
                         if (slot.object->sink.get() != sink.get()) continue;
-                        if (std::find(callbacks.begin(), callbacks.end(), slot.object->callback_sink) ==
-                            callbacks.end()) {
+                        if (std::find(callbacks.begin(), callbacks.end(), slot.object->callback_sink)
+                            == callbacks.end()) {
                             callbacks.push_back(slot.object->callback_sink);
                         }
                     }
@@ -2241,22 +2194,22 @@ Status Runtime::flush(FlushScope scope, std::chrono::milliseconds timeout) {
         }
     }
 
-    for (auto const &control : controls) {
+    for (const auto &control : controls) {
         auto binding = control->load_binding();
         if (!binding || binding->logger == nullptr) continue;
         try {
             binding->logger->flush_log();
-        } catch (quill::QuillError const &) {
+        } catch (const quill::QuillError &) {
             return halo_error(HaloError::backend_thread_forbidden);
         } catch (...) {
             return halo_error(HaloError::internal_error);
         }
     }
 
-    auto const deadline = std::chrono::steady_clock::now() + timeout;
-    for (auto const &sink : callbacks) {
-        auto const remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
-            deadline - std::chrono::steady_clock::now());
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    for (const auto &sink : callbacks) {
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
         if (!sink->wait_idle(remaining.count() > 0 ? remaining : std::chrono::milliseconds{0})) {
             ++impl_->flush_timeouts;
             return halo_error(HaloError::timeout);
@@ -2264,8 +2217,8 @@ Status Runtime::flush(FlushScope scope, std::chrono::milliseconds timeout) {
     }
 
     if (scope.kind == FlushKind::all) {
-        auto const remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
-            deadline - std::chrono::steady_clock::now());
+        const auto remaining =
+            std::chrono::duration_cast<std::chrono::milliseconds>(deadline - std::chrono::steady_clock::now());
         if (!impl_->emergency->flush(remaining.count() > 0 ? remaining : std::chrono::milliseconds{0})) {
             ++impl_->flush_timeouts;
             return halo_error(HaloError::timeout);
@@ -2286,7 +2239,7 @@ StatsSnapshot Runtime::stats() const {
     snapshot.emergency_written = impl_->emergency->written();
     snapshot.emergency_errors = impl_->emergency->errors();
 
-    for (auto const &slot : impl_->logger_slots) {
+    for (const auto &slot : impl_->logger_slots) {
         if (!slot.used || !slot.object) continue;
         LoggerStats stats;
         stats.name = slot.object->name;
@@ -2296,7 +2249,7 @@ StatsSnapshot Runtime::stats() const {
         stats.quota_dropped = slot.object->metrics->quota_dropped.load(std::memory_order_acquire);
         snapshot.loggers.push_back(std::move(stats));
     }
-    for (auto const &slot : impl_->sink_slots) {
+    for (const auto &slot : impl_->sink_slots) {
         if (!slot.used || !slot.object) continue;
         SinkStats stats;
         stats.name = slot.object->desc.name;
@@ -2308,4 +2261,4 @@ StatsSnapshot Runtime::stats() const {
     return snapshot;
 }
 
-}  // namespace skl::halo
+}   // namespace skl::halo

@@ -62,8 +62,8 @@ public:
     [[nodiscard]] skl::epcd::Result<Logger> get_logger(LoggerId id) const;
     skl::epcd::Status set_level(LoggerId id, Level level);
     [[nodiscard]] skl::epcd::Result<Level> effective_level(LoggerId id) const;
-    skl::epcd::Status set_owner_quota(std::uint64_t owner, std::uint64_t max_events_per_second,
-                                      std::uint64_t burst = 0);
+    skl::epcd::Status set_owner_quota(
+        std::uint64_t owner, std::uint64_t max_events_per_second, std::uint64_t burst = 0);
     // Plugin generation unload seam: disable and remove every registration
     // owned by `owner` before the plugin image may be released.
     skl::epcd::Status invalidate_owner(std::uint64_t owner);
@@ -76,4 +76,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-}  // namespace skl::halo
+}   // namespace skl::halo

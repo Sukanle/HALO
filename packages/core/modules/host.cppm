@@ -23,7 +23,7 @@ import std.compat;
 import skl.halo.detail;
 import skl.halo;
 
-namespace detail{
+namespace detail {
 using skl::halo::Level;
 using skl::halo::Logger;
 
@@ -124,7 +124,7 @@ inline bool log_impl(const Logger &logger, const char *tags, const char *fmt, au
     }
 }
 
-}   // namespace
+}   // namespace detail
 
 export namespace skl::halo::host {
 

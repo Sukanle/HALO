@@ -28,21 +28,21 @@
 
 namespace {
 
-halo_string_view view(std::string const &text) { return halo_string_view{text.data(), text.size()}; }
+halo_string_view view(const std::string &text) { return halo_string_view{text.data(), text.size()}; }
 
-std::string read_file(char const *path) {
+std::string read_file(const char *path) {
     std::ifstream input{path, std::ios::binary};
     std::ostringstream buffer;
     buffer << input.rdbuf();
     return buffer.str();
 }
 
-}  // namespace
+}   // namespace
 
 int main() {
     std::error_code directory_error;
     std::filesystem::create_directories("/tmp/opencode", directory_error);
-    char const *path = "/tmp/opencode/halo_capi_cpp_plugin.log";
+    const char *path = "/tmp/opencode/halo_capi_cpp_plugin.log";
     std::remove(path);
 
     halo_config config{};
@@ -66,7 +66,7 @@ int main() {
     std::string captured;
     sink.name = halo_string_view{"plugin_cb", 9};
     sink.callback_context = &captured;
-    sink.callback_write = [](void *context, char const *data, size_t size) {
+    sink.callback_write = [](void *context, const char *data, size_t size) {
         auto *out = static_cast<std::string *>(context);
         out->append(data, size);
     };
@@ -74,7 +74,9 @@ int main() {
     halo_sink_id sink_id = 0;
     if (!halo_status_ok(api.register_sink(api.runtime, &sink, &sink_id)) || sink_id == 0) return 6;
 
-    halo_string_view names[] = {{"plugin_cb", 9}};
+    halo_string_view names[] = {
+        {"plugin_cb", 9}
+    };
     halo_logger_desc logger{};
     logger.abi_version = HALO_CAPI_ABI_VERSION;
     logger.struct_size = sizeof(logger);
@@ -92,29 +94,29 @@ int main() {
     arg.kind = HALO_ARG_STRING;
     arg.value.string_value = view(borrowed);
     if (!halo_status_ok(api.log(api.runtime, logger_id, HALO_LEVEL_INFO, halo_string_view{"plug", 4},
-                                halo_string_view{"msg {}", 6}, &arg, 1))) {
+            halo_string_view{"msg {}", 6}, &arg, 1))) {
         return 8;
     }
     borrowed.assign("mutated-after-return");
 
-    auto const preformatted = api.log_preformatted(api.runtime, logger_id, HALO_LEVEL_ERROR,
-                                                   halo_string_view{"plug", 4}, halo_string_view{"err {}", 6});
+    const auto preformatted = api.log_preformatted(
+        api.runtime, logger_id, HALO_LEVEL_ERROR, halo_string_view{"plug", 4}, halo_string_view{"err {}", 6});
     if (!halo_status_ok(preformatted)) return 9;
 
-    if (!halo_status_ok(api.runtime_flush(api.runtime, 2000))) return 10;
+    if (!halo_status_ok(api.runtime_flush(api.runtime, 2'000))) return 10;
     if (captured.find("msg first") == std::string::npos) return 11;
     if (captured.find("mutated-after-return") != std::string::npos) return 12;
     if (captured.find("err {}") == std::string::npos) return 13;
 
     // Also verify the format mismatch error survives the function table path.
-    std::string const bad_format = "{}";
-    halo_status bad = api.log(api.runtime, logger_id, HALO_LEVEL_INFO, halo_string_view{}, view(bad_format), nullptr, 0);
-    if (halo_status_ok(bad) || bad.domain != HALO_ERROR_DOMAIN_ID ||
-        bad.value != HALO_ERROR_INVALID_ARGUMENT) {
+    const std::string bad_format = "{}";
+    halo_status bad =
+        api.log(api.runtime, logger_id, HALO_LEVEL_INFO, halo_string_view{}, view(bad_format), nullptr, 0);
+    if (halo_status_ok(bad) || bad.domain != HALO_ERROR_DOMAIN_ID || bad.value != HALO_ERROR_INVALID_ARGUMENT) {
         return 14;
     }
 
-    if (!halo_status_ok(halo_runtime_shutdown(runtime, 2000))) return 15;
+    if (!halo_status_ok(halo_runtime_shutdown(runtime, 2'000))) return 15;
     halo_runtime_destroy(runtime);
     return 0;
 }

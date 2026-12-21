@@ -26,10 +26,10 @@ export namespace skl::halo::detail {
 
 struct HaloFrontendOptions : quill::FrontendOptions {
     static constexpr quill::QueueType queue_type = quill::QueueType::BoundedDropping;
-    static constexpr size_t initial_queue_capacity = 512u * 1024u;
+    static constexpr size_t initial_queue_capacity = 512U * 1'024U;
 };
 
 using QuillLogger = quill::LoggerImpl<HaloFrontendOptions>;
 using QuillFrontend = quill::FrontendImpl<HaloFrontendOptions>;
 
-}  // namespace skl::halo::detail
+}   // namespace skl::halo::detail

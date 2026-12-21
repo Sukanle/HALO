@@ -31,23 +31,23 @@ namespace {
 using skl::epcd::Error;
 using skl::epcd::Status;
 
-Status plugin_error(HaloPluginError code) noexcept {
-    return Status{make_error(code)};
-}
+Status plugin_error(HaloPluginError code) noexcept { return Status{make_error(code)}; }
 
 Status from_halo_status(halo_status status) noexcept {
     if (halo_status_ok(status)) return Status::success();
     if (status.domain == 0 || status.value == 0) return plugin_error(HaloPluginError::init_failed);
-    return Status{Error{status.domain, status.value}};
+    return Status{
+        Error{status.domain, status.value}
+    };
 }
 
-bool has_halo_capability(skl::abix::plugin::GraphNodeState const &node) noexcept {
-    auto const *manifest = node.manifest;
+bool has_halo_capability(const skl::abix::plugin::GraphNodeState &node) noexcept {
+    const auto *manifest = node.manifest;
     if (manifest == nullptr) return false;
     for (uint32_t i = 0; i < manifest->capability_count; ++i) {
-        auto const &cap = manifest->capabilities[i];
-        if (cap.interface_id.lo == HALO_PLUGIN_CAPABILITY_ID_LO &&
-            cap.interface_id.hi == HALO_PLUGIN_CAPABILITY_ID_HI) {
+        const auto &cap = manifest->capabilities[i];
+        if (cap.interface_id.lo == HALO_PLUGIN_CAPABILITY_ID_LO
+            && cap.interface_id.hi == HALO_PLUGIN_CAPABILITY_ID_HI) {
             return true;
         }
     }
@@ -58,15 +58,15 @@ struct ExtensionInfo {
     uint32_t mode_flags = HALO_PLUGIN_MODE_HOST_LOGGER;
 };
 
-Status inspect_manifest(skl::abix::plugin::GraphNodeState const &node, ExtensionInfo &out) noexcept {
-    auto const *manifest = node.manifest;
+Status inspect_manifest(const skl::abix::plugin::GraphNodeState &node, ExtensionInfo &out) noexcept {
+    const auto *manifest = node.manifest;
     if (manifest == nullptr) return plugin_error(HaloPluginError::capability_missing);
     bool capability_found = false;
     bool version_ok = false;
     for (uint32_t i = 0; i < manifest->capability_count; ++i) {
-        auto const &cap = manifest->capabilities[i];
-        if (cap.interface_id.lo != HALO_PLUGIN_CAPABILITY_ID_LO ||
-            cap.interface_id.hi != HALO_PLUGIN_CAPABILITY_ID_HI) {
+        const auto &cap = manifest->capabilities[i];
+        if (cap.interface_id.lo != HALO_PLUGIN_CAPABILITY_ID_LO
+            || cap.interface_id.hi != HALO_PLUGIN_CAPABILITY_ID_HI) {
             continue;
         }
         capability_found = true;
@@ -78,20 +78,22 @@ Status inspect_manifest(skl::abix::plugin::GraphNodeState const &node, Extension
     out = {};
     if (manifest->extension_count == 0) return Status::success();
     if (manifest->extensions == nullptr) return plugin_error(HaloPluginError::extension_invalid);
-    auto const *extensions = static_cast<halo_plugin_extension const *>(manifest->extensions);
+    const auto *extensions = static_cast<const halo_plugin_extension *>(manifest->extensions);
     bool found = false;
-    constexpr uint32_t known_modes = HALO_PLUGIN_MODE_SELF_LOG | HALO_PLUGIN_MODE_HOST_LOGGER |
-                                     HALO_PLUGIN_MODE_BRIDGE | HALO_PLUGIN_MODE_SINK |
-                                     HALO_PLUGIN_MODE_FILTER;
+    constexpr uint32_t known_modes = HALO_PLUGIN_MODE_SELF_LOG
+                                   | HALO_PLUGIN_MODE_HOST_LOGGER
+                                   | HALO_PLUGIN_MODE_BRIDGE
+                                   | HALO_PLUGIN_MODE_SINK
+                                   | HALO_PLUGIN_MODE_FILTER;
     for (uint32_t i = 0; i < manifest->extension_count; ++i) {
-        auto const &extension = extensions[i];
+        const auto &extension = extensions[i];
         if (extension.kind != HALO_PLUGIN_EXTENSION_KIND) continue;
-        if (extension.abi_version != HALO_PLUGIN_API_VERSION ||
-            extension.struct_size < sizeof(halo_plugin_extension) ||
-            extension.reserved != 0 ||
-            (extension.mode_flags & ~known_modes) != 0 ||
-            (extension.self_log_root.size != 0 && extension.self_log_root.data == nullptr) ||
-            extension.self_log_root.size > HALO_MAX_STRING_BYTES) {
+        if (extension.abi_version != HALO_PLUGIN_API_VERSION
+            || extension.struct_size < sizeof(halo_plugin_extension)
+            || extension.reserved != 0
+            || (extension.mode_flags & ~known_modes) != 0
+            || (extension.self_log_root.size != 0 && extension.self_log_root.data == nullptr)
+            || extension.self_log_root.size > HALO_MAX_STRING_BYTES) {
             return plugin_error(HaloPluginError::extension_invalid);
         }
         out.mode_flags = extension.mode_flags;
@@ -104,7 +106,7 @@ Status inspect_manifest(skl::abix::plugin::GraphNodeState const &node, Extension
 
 Status make_host_api(halo_runtime *runtime, halo_host_api &api) noexcept {
     if (runtime == nullptr) return plugin_error(HaloPluginError::invalid_argument);
-    auto const status = halo_host_api_init(runtime, &api);
+    const auto status = halo_host_api_init(runtime, &api);
     if (!halo_status_ok(status)) return from_halo_status(status);
     if (api.abi_version != HALO_CAPI_ABI_VERSION || api.struct_size < sizeof(halo_host_api)) {
         return plugin_error(HaloPluginError::abi_mismatch);
@@ -112,7 +114,7 @@ Status make_host_api(halo_runtime *runtime, halo_host_api &api) noexcept {
     return Status::success();
 }
 
-}  // namespace
+}   // namespace
 
 struct Host::Impl {
     struct Record {
@@ -122,17 +124,17 @@ struct Host::Impl {
     };
 
     halo_runtime *runtime = nullptr;
-    std::chrono::milliseconds flush_timeout{1000};
+    std::chrono::milliseconds flush_timeout{1'000};
     mutable std::mutex mutex;
     std::uint64_t next_owner = 1;
     std::unordered_map<std::string, Record> records;
 
-    Status attach_node_locked(std::shared_ptr<skl::abix::plugin::GraphNodeState> const &node_ptr,
-                              AttachedPlugin *out_info) noexcept {
+    Status attach_node_locked(
+        const std::shared_ptr<skl::abix::plugin::GraphNodeState> &node_ptr, AttachedPlugin *out_info) noexcept {
         if (runtime == nullptr) return plugin_error(HaloPluginError::invalid_argument);
         if (!node_ptr) return plugin_error(HaloPluginError::invalid_argument);
-        auto const &node = *node_ptr;
-        auto const *manifest = node.manifest;
+        const auto &node = *node_ptr;
+        const auto *manifest = node.manifest;
         if (manifest == nullptr || manifest->name == nullptr) {
             return plugin_error(HaloPluginError::capability_missing);
         }
@@ -148,20 +150,20 @@ struct Host::Impl {
         }
 
         ExtensionInfo extension;
-        auto const inspected = inspect_manifest(node, extension);
+        const auto inspected = inspect_manifest(node, extension);
         if (!inspected.ok()) return inspected;
 
         void *symbol = node.symbol(HALO_PLUGIN_INIT_SYMBOL);
         if (symbol == nullptr) return plugin_error(HaloPluginError::init_symbol_missing);
-        auto const init = reinterpret_cast<halo_plugin_init_fn>(symbol);
+        const auto init = reinterpret_cast<halo_plugin_init_fn>(symbol);
         void *retire_symbol = node.symbol(HALO_PLUGIN_RETIRE_SYMBOL);
-        auto const retire = reinterpret_cast<halo_plugin_retire_fn>(retire_symbol);
+        const auto retire = reinterpret_cast<halo_plugin_retire_fn>(retire_symbol);
 
         halo_host_api api{};
-        auto const api_status = make_host_api(runtime, api);
+        const auto api_status = make_host_api(runtime, api);
         if (!api_status.ok()) return api_status;
 
-        auto const owner = next_owner++;
+        const auto owner = next_owner++;
         halo_status init_status{};
         try {
             init_status = init(&api, owner, HALO_PLUGIN_API_VERSION);
@@ -193,7 +195,7 @@ struct Host::Impl {
         Status first_error = Status::success();
         halo_host_api api{};
         if (record.retire != nullptr) {
-            auto const api_status = make_host_api(runtime, api);
+            const auto api_status = make_host_api(runtime, api);
             if (!api_status.ok()) {
                 first_error = api_status;
             } else {
@@ -204,17 +206,18 @@ struct Host::Impl {
                     retire_status = halo_status{HALO_ERROR_DOMAIN_ID, HALO_ERROR_INTERNAL, 0};
                 }
                 if (!halo_status_ok(retire_status)) {
-                    first_error = Status{Error{retire_status.domain, retire_status.value}};
+                    first_error = Status{
+                        Error{retire_status.domain, retire_status.value}
+                    };
                 }
             }
         }
 
-        auto const flush_status = halo_runtime_flush_all(
-            runtime, static_cast<uint32_t>(flush_timeout.count()));
+        const auto flush_status = halo_runtime_flush_all(runtime, static_cast<uint32_t>(flush_timeout.count()));
         if (!halo_status_ok(flush_status) && first_error.ok()) {
             first_error = from_halo_status(flush_status);
         }
-        auto const invalidate_status = halo_invalidate_owner(runtime, record.info.owner);
+        const auto invalidate_status = halo_invalidate_owner(runtime, record.info.owner);
         if (!halo_status_ok(invalidate_status)) {
             return from_halo_status(invalidate_status);
         }
@@ -222,13 +225,12 @@ struct Host::Impl {
         return first_error;
     }
 
-    Status reconcile_locked(std::shared_ptr<const skl::abix::plugin::GraphSnapshot> const &next) noexcept {
+    Status reconcile_locked(const std::shared_ptr<const skl::abix::plugin::GraphSnapshot> &next) noexcept {
         if (runtime == nullptr) return plugin_error(HaloPluginError::invalid_argument);
-        std::unordered_map<std::string, skl::abix::plugin::GraphNode const *> next_nodes;
+        std::unordered_map<std::string, const skl::abix::plugin::GraphNode *> next_nodes;
         if (next != nullptr) {
-            for (auto const &node : next->nodes) {
-                if (node.state == nullptr || node.state->manifest == nullptr ||
-                    node.state->manifest->name == nullptr) {
+            for (const auto &node : next->nodes) {
+                if (node.state == nullptr || node.state->manifest == nullptr || node.state->manifest->name == nullptr) {
                     continue;
                 }
                 next_nodes.try_emplace(node.state->manifest->name, &node);
@@ -237,23 +239,22 @@ struct Host::Impl {
 
         std::vector<Record> retired_backups;
         std::vector<std::string> to_retire;
-        for (auto const &[name, record] : records) {
+        for (const auto &[name, record] : records) {
             auto next_it = next_nodes.find(name);
-            bool const kept = next_it != next_nodes.end() && next_it->second->state.get() == record.state.get();
+            const bool kept = next_it != next_nodes.end() && next_it->second->state.get() == record.state.get();
             if (!kept) to_retire.push_back(name);
         }
-        for (auto const &name : to_retire) {
+        for (const auto &name : to_retire) {
             auto it = records.find(name);
             if (it == records.end()) continue;
             auto backup = it->second;
-            auto const status = retire_locked(name);
+            const auto status = retire_locked(name);
             if (!status.ok()) {
                 // Restore records already retired on this reconcile.
-                for (auto const &restored : retired_backups) {
+                for (const auto &restored : retired_backups) {
                     try {
                         (void)attach_node_locked(restored.state, nullptr);
-                    } catch (...) {
-                    }
+                    } catch (...) {}
                 }
                 return status;
             }
@@ -261,21 +262,20 @@ struct Host::Impl {
         }
 
         std::vector<std::string> newly_attached;
-        for (auto const &[name, node_ptr] : next_nodes) {
-            auto const &node = *node_ptr;
+        for (const auto &[name, node_ptr] : next_nodes) {
+            const auto &node = *node_ptr;
             if (node.state == nullptr || !has_halo_capability(*node.state)) continue;
             auto existing = records.find(name);
             if (existing != records.end() && existing->second.state.get() == node.state.get()) continue;
-            auto const status = attach_node_locked(node.state, nullptr);
+            const auto status = attach_node_locked(node.state, nullptr);
             if (!status.ok()) {
-                for (auto const &attached_name : newly_attached) {
+                for (const auto &attached_name : newly_attached) {
                     (void)retire_locked(attached_name);
                 }
-                for (auto const &backup : retired_backups) {
+                for (const auto &backup : retired_backups) {
                     try {
                         (void)attach_node_locked(backup.state, nullptr);
-                    } catch (...) {
-                    }
+                    } catch (...) {}
                 }
                 return status;
             }
@@ -297,21 +297,19 @@ Host::~Host() {
         std::lock_guard<std::mutex> lock{impl_->mutex};
         std::vector<std::string> names;
         names.reserve(impl_->records.size());
-        for (auto const &[name, record] : impl_->records) {
+        for (const auto &[name, record] : impl_->records) {
             (void)record;
             names.push_back(name);
         }
-        for (auto const &name : names) (void)impl_->retire_locked(name);
-    } catch (...) {
-    }
+        for (const auto &name : names)
+            (void)impl_->retire_locked(name);
+    } catch (...) {}
 }
 
 Host::Host(Host &&) noexcept = default;
 Host &Host::operator=(Host &&) noexcept = default;
 
-bool Host::declares_halo(skl::abix::plugin::GraphNodeState const &node) noexcept {
-    return has_halo_capability(node);
-}
+bool Host::declares_halo(const skl::abix::plugin::GraphNodeState &node) noexcept { return has_halo_capability(node); }
 
 Status Host::attach(const std::shared_ptr<skl::abix::plugin::GraphNodeState> &node, AttachedPlugin *out) {
     if (!impl_) return plugin_error(HaloPluginError::invalid_argument);
@@ -325,16 +323,15 @@ Status Host::retire(std::string_view name) {
     return impl_->retire_locked(name);
 }
 
-Status Host::reconcile(
-    std::shared_ptr<const skl::abix::plugin::GraphSnapshot> const &previous,
-    std::shared_ptr<const skl::abix::plugin::GraphSnapshot> const &next) {
+Status Host::reconcile(const std::shared_ptr<const skl::abix::plugin::GraphSnapshot> &previous,
+    const std::shared_ptr<const skl::abix::plugin::GraphSnapshot> &next) {
     (void)previous;
     if (!impl_) return plugin_error(HaloPluginError::invalid_argument);
     std::lock_guard<std::mutex> lock{impl_->mutex};
     return impl_->reconcile_locked(next);
 }
 
-Status Host::attach_snapshot(std::shared_ptr<const skl::abix::plugin::GraphSnapshot> const &snapshot) {
+Status Host::attach_snapshot(const std::shared_ptr<const skl::abix::plugin::GraphSnapshot> &snapshot) {
     return reconcile(nullptr, snapshot);
 }
 
@@ -351,11 +348,11 @@ std::vector<AttachedPlugin> Host::attached() const {
     if (!impl_) return result;
     std::lock_guard<std::mutex> lock{impl_->mutex};
     result.reserve(impl_->records.size());
-    for (auto const &[name, record] : impl_->records) {
+    for (const auto &[name, record] : impl_->records) {
         (void)name;
         result.push_back(record.info);
     }
     return result;
 }
 
-}  // namespace skl::halo::plugin
+}   // namespace skl::halo::plugin

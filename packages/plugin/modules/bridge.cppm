@@ -30,18 +30,17 @@ export namespace skl::halo::plugin {
 // Multiple explicit LogStates (one per ABIX-bearing DSO) can be attached to
 // the same HALO runtime/logger. ABIX's default_log_state() is per-DSO; the
 // caller must attach the bridge in each DSO that should be observed.
-[[nodiscard]] skl::epcd::Status attach_abix_log_state(
-    skl::abix::utils::LogState &state, halo_runtime *runtime, halo_logger_id logger,
-    std::string_view tags = {}, skl::abix::utils::LogLevel level = skl::abix::utils::LogLevel::WARN);
+[[nodiscard]] skl::epcd::Status attach_abix_log_state(skl::abix::utils::LogState &state, halo_runtime *runtime,
+    halo_logger_id logger, std::string_view tags = {},
+    skl::abix::utils::LogLevel level = skl::abix::utils::LogLevel::WARN);
 
 [[nodiscard]] skl::epcd::Status detach_abix_log_state(skl::abix::utils::LogState &state) noexcept;
 
 // Convenience for the convenience state of the calling module/Dso. Plugin
 // code should prefer an explicit LogState passed by its own initialization.
-[[nodiscard]] skl::epcd::Status attach_default_abix_log_state(
-    halo_runtime *runtime, halo_logger_id logger, std::string_view tags = {},
-    skl::abix::utils::LogLevel level = skl::abix::utils::LogLevel::WARN);
+[[nodiscard]] skl::epcd::Status attach_default_abix_log_state(halo_runtime *runtime, halo_logger_id logger,
+    std::string_view tags = {}, skl::abix::utils::LogLevel level = skl::abix::utils::LogLevel::WARN);
 
 [[nodiscard]] skl::epcd::Status detach_default_abix_log_state() noexcept;
 
-}  // namespace skl::halo::plugin
+}   // namespace skl::halo::plugin

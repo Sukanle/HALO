@@ -4,7 +4,7 @@
 #include "SKL/HALO/CABI/Halo.h"
 #include "SKL/HALO/Plugin/Plugin.h"
 
-#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1u})
+#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1U})
 
 static const halo_plugin_extension halo_extension = {
     HALO_PLUGIN_EXTENSION_KIND,
@@ -57,11 +57,12 @@ static int beta_filter(void *context, const halo_filter_event *event) {
     ++g_filter_calls;
     if (event == NULL || event->message.data == NULL) return 1;
     static const char blocked[] = "blocked";
-    size_t const needle_len = sizeof(blocked) - 1u;
+    const size_t needle_len = sizeof(blocked) - 1U;
     if (event->message.size < needle_len) return 1;
     for (size_t i = 0; i + needle_len <= event->message.size; ++i) {
         size_t j = 0;
-        while (j < needle_len && event->message.data[i + j] == blocked[j]) ++j;
+        while (j < needle_len && event->message.data[i + j] == blocked[j])
+            ++j;
         if (j == needle_len) return 0;
     }
     return 1;

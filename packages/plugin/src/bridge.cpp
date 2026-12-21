@@ -53,26 +53,26 @@ Status bridge_error(HaloPluginError code) noexcept { return Status{make_error(co
 constexpr std::uint8_t map_abix_level(skl::abix::utils::LogLevel level) noexcept {
 #if SKL_ABIX_PROJECT_VERSION >= SKL_ABIX_VERSION_NUMBER(0, 7, 2)
     switch (static_cast<std::uint8_t>(level)) {
-        case 0: return HALO_LEVEL_TRACE;
-        case 1: return HALO_LEVEL_DEBUG;
-        case 2: return HALO_LEVEL_INFO;
-        case 3: return HALO_LEVEL_WARN;
-        case 4: return HALO_LEVEL_ERROR;
-        case 5: return HALO_LEVEL_CRITICAL;
+        case 0:  return HALO_LEVEL_TRACE;
+        case 1:  return HALO_LEVEL_DEBUG;
+        case 2:  return HALO_LEVEL_INFO;
+        case 3:  return HALO_LEVEL_WARN;
+        case 4:  return HALO_LEVEL_ERROR;
+        case 5:  return HALO_LEVEL_CRITICAL;
         default: return HALO_LEVEL_OFF;
     }
 #else
     switch (static_cast<std::uint8_t>(level)) {
-        case 0: return HALO_LEVEL_DEBUG;
-        case 1: return HALO_LEVEL_INFO;
-        case 2: return HALO_LEVEL_WARN;
-        case 3: return HALO_LEVEL_ERROR;
+        case 0:  return HALO_LEVEL_DEBUG;
+        case 1:  return HALO_LEVEL_INFO;
+        case 2:  return HALO_LEVEL_WARN;
+        case 3:  return HALO_LEVEL_ERROR;
         default: return HALO_LEVEL_OFF;
     }
 #endif
 }
 
-void abix_log_sink(skl::abix::utils::LogRecord const *record) noexcept {
+void abix_log_sink(const skl::abix::utils::LogRecord *record) noexcept {
     if (record == nullptr) return;
     std::shared_ptr<const BridgeConfig> config;
     {
@@ -80,10 +80,10 @@ void abix_log_sink(skl::abix::utils::LogRecord const *record) noexcept {
         config = g_bridge_config;
     }
     if (!config || config->runtime == nullptr || config->logger == 0) return;
-    auto const level = map_abix_level(record->level);
+    const auto level = map_abix_level(record->level);
     if (level > HALO_LEVEL_CRITICAL) return;
 
-    char const *data = record->message != nullptr ? record->message : "";
+    const char *data = record->message != nullptr ? record->message : "";
     halo_string_view message{data, record->length};
     std::string owned_message;
     if (record->truncated) {
@@ -99,25 +99,22 @@ void abix_log_sink(skl::abix::utils::LogRecord const *record) noexcept {
     (void)halo_log_preformatted(config->runtime, config->logger, level, tags, message);
 }
 
-}  // namespace
+}   // namespace
 
-Status attach_abix_log_state(skl::abix::utils::LogState &state, halo_runtime *runtime,
-                             halo_logger_id logger, std::string_view tags,
-                             skl::abix::utils::LogLevel level) {
+Status attach_abix_log_state(skl::abix::utils::LogState &state, halo_runtime *runtime, halo_logger_id logger,
+    std::string_view tags, skl::abix::utils::LogLevel level) {
     if (runtime == nullptr || logger == 0) return bridge_error(HaloPluginError::invalid_argument);
     std::lock_guard<std::mutex> lock{g_bridge_mutex};
-    for (auto const &attached : g_attached_states) {
+    for (const auto &attached : g_attached_states) {
         if (attached.state == &state) {
-            if (!g_bridge_config || g_bridge_config->runtime != runtime ||
-                g_bridge_config->logger != logger) {
+            if (!g_bridge_config || g_bridge_config->runtime != runtime || g_bridge_config->logger != logger) {
                 return bridge_error(HaloPluginError::bridge_conflict);
             }
             skl::abix::utils::set_log_level(state, level);
             return Status::success();
         }
     }
-    if (g_bridge_config != nullptr &&
-        (g_bridge_config->runtime != runtime || g_bridge_config->logger != logger)) {
+    if (g_bridge_config != nullptr && (g_bridge_config->runtime != runtime || g_bridge_config->logger != logger)) {
         return bridge_error(HaloPluginError::bridge_conflict);
     }
     try {
@@ -158,13 +155,11 @@ Status detach_abix_log_state(skl::abix::utils::LogState &state) noexcept {
     }
 }
 
-Status attach_default_abix_log_state(halo_runtime *runtime, halo_logger_id logger, std::string_view tags,
-                                     skl::abix::utils::LogLevel level) {
+Status attach_default_abix_log_state(
+    halo_runtime *runtime, halo_logger_id logger, std::string_view tags, skl::abix::utils::LogLevel level) {
     return attach_abix_log_state(skl::abix::utils::default_log_state(), runtime, logger, tags, level);
 }
 
-Status detach_default_abix_log_state() noexcept {
-    return detach_abix_log_state(skl::abix::utils::default_log_state());
-}
+Status detach_default_abix_log_state() noexcept { return detach_abix_log_state(skl::abix::utils::default_log_state()); }
 
-}  // namespace skl::halo::plugin
+}   // namespace skl::halo::plugin

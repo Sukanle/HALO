@@ -4,7 +4,7 @@
 #include "SKL/HALO/CABI/Halo.h"
 #include "SKL/HALO/Plugin/Plugin.h"
 
-#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1u})
+#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1U})
 
 static const halo_plugin_extension halo_extension = {
     HALO_PLUGIN_EXTENSION_KIND,

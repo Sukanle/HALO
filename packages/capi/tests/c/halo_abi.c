@@ -37,7 +37,7 @@ static void ensure_temp_dir(void) {
 #endif
 }
 
-#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1u})
+#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1U})
 
 static char *read_file(const char *path) {
     FILE *file = fopen(path, "rb");
@@ -52,7 +52,7 @@ static char *read_file(const char *path) {
         return NULL;
     }
     rewind(file);
-    char *buffer = (char *)malloc((size_t)size + 1u);
+    char *buffer = (char *)malloc((size_t)size + 1U);
     if (buffer == NULL) {
         fclose(file);
         return NULL;
@@ -73,8 +73,8 @@ static int contains(const char *path, const char *needle) {
 
 static int expect_status(halo_status status, int code) {
     if (!halo_status_ok(status)) {
-        fprintf(stderr, "unexpected failure: domain=%llu value=%d\n",
-                (unsigned long long)status.domain, (int)status.value);
+        fprintf(
+            stderr, "unexpected failure: domain=%llu value=%d\n", (unsigned long long)status.domain, (int)status.value);
         return code;
     }
     return 0;
@@ -83,8 +83,8 @@ static int expect_status(halo_status status, int code) {
 static int expect_error(halo_status status, int error_code) {
     if (halo_status_ok(status)) return 0;
     if (status.domain != HALO_ERROR_DOMAIN_ID || status.value != error_code) {
-        fprintf(stderr, "unexpected error: domain=%llu value=%d expected=%d\n",
-                (unsigned long long)status.domain, (int)status.value, error_code);
+        fprintf(stderr, "unexpected error: domain=%llu value=%d expected=%d\n", (unsigned long long)status.domain,
+            (int)status.value, error_code);
         return 0;
     }
     return 1;
@@ -152,14 +152,12 @@ int main(void) {
     args[2].kind = HALO_ARG_BOOL;
     args[2].value.bool_value = 1;
 
-    rc = expect_status(halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW("boot"),
-                                VIEW("hello {} {} {}"), args, 3),
-                       10);
+    rc =
+        expect_status(halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW("boot"), VIEW("hello {} {} {}"), args, 3), 10);
     if (rc != 0) return rc;
 
-    rc = expect_status(halo_log_preformatted(runtime, logger_id, HALO_LEVEL_WARN, VIEW(""),
-                                             VIEW("preformatted {literal}")),
-                       11);
+    rc = expect_status(
+        halo_log_preformatted(runtime, logger_id, HALO_LEVEL_WARN, VIEW(""), VIEW("preformatted {literal}")), 11);
     if (rc != 0) return rc;
 
     rc = expect_status(halo_runtime_flush_all(runtime, 2000), 12);
@@ -169,9 +167,8 @@ int main(void) {
     if (!contains(log_path, "preformatted {literal}")) return 14;
 
     // Format mismatch is an explicit error and does not crash.
-    if (!expect_error(halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW(""),
-                               VIEW("{} {}"), args, 1),
-                      HALO_ERROR_INVALID_ARGUMENT)) {
+    if (!expect_error(halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW(""), VIEW("{} {}"), args, 1),
+            HALO_ERROR_INVALID_ARGUMENT)) {
         return 15;
     }
 
@@ -185,8 +182,8 @@ int main(void) {
     if (!expect_error(halo_register_sink(runtime, &bad_sink, &bad_id), HALO_ERROR_ABI_MISMATCH)) return 17;
 
     // Invalid handle fails closed.
-    halo_status invalid = halo_log(runtime, (halo_logger_id)12345, HALO_LEVEL_INFO, VIEW(""),
-                                   VIEW("bad handle"), NULL, 0);
+    halo_status invalid =
+        halo_log(runtime, (halo_logger_id)12345, HALO_LEVEL_INFO, VIEW(""), VIEW("bad handle"), NULL, 0);
     if (halo_status_ok(invalid)) return 18;
 
     // Dynamic level filtering.
@@ -205,11 +202,9 @@ int main(void) {
     // CRITICAL emergency lane bypasses a disabled normal logger.
     rc = expect_status(halo_set_logger_level(runtime, logger_id, HALO_LEVEL_OFF), 25);
     if (rc != 0) return rc;
-    rc = expect_status(halo_log(runtime, logger_id, HALO_LEVEL_CRITICAL, VIEW("panic"),
-                                VIEW("emergency {}"), &(halo_arg){.kind = HALO_ARG_INT64,
-                                                                  .value.int64_value = 7},
-                                1),
-                       26);
+    rc = expect_status(halo_log(runtime, logger_id, HALO_LEVEL_CRITICAL, VIEW("panic"), VIEW("emergency {}"),
+                           &(halo_arg){.kind = HALO_ARG_INT64, .value.int64_value = 7}, 1),
+        26);
     if (rc != 0) return rc;
     rc = expect_status(halo_runtime_flush_all(runtime, 2000), 27);
     if (rc != 0) return rc;

@@ -38,11 +38,7 @@ def find_library(explicit: str | None) -> Path:
             raise SystemExit(f"library not found: {path}")
         return path
 
-    candidates = [
-        p
-        for p in (ROOT / "target").rglob("libhalo-capi.so")
-        if p.is_file()
-    ]
+    candidates = [p for p in (ROOT / "target").rglob("libhalo-capi.so") if p.is_file()]
     if not candidates:
         raise SystemExit("libhalo-capi.so not found under target/; run `mcpp build` first")
     candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)

@@ -37,8 +37,8 @@ struct LoggerDesc {
 
 struct OwnerQuotaDesc {
     std::uint64_t owner = 0;
-    std::uint64_t max_events_per_second = 0;  // 0 = unlimited
-    std::uint64_t burst = 0;                  // 0 = one second's worth
+    std::uint64_t max_events_per_second = 0;   // 0 = unlimited
+    std::uint64_t burst = 0;                   // 0 = one second's worth
 };
 
 struct Config {
@@ -48,7 +48,7 @@ struct Config {
     std::vector<SinkDesc> default_sinks;
     std::vector<OwnerQuotaDesc> owner_quotas;
     bool emergency_enabled = true;
-    std::string emergency_path;  // empty = stderr
+    std::string emergency_path;   // empty = stderr
     std::size_t emergency_queue_capacity = 256;
 };
 
@@ -83,4 +83,4 @@ struct StatsSnapshot {
     std::vector<SinkStats> sinks;
 };
 
-}  // namespace skl::halo
+}   // namespace skl::halo

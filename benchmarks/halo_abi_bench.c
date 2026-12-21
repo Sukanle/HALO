@@ -6,25 +6,24 @@
 #include <stdio.h>
 #include <time.h>
 
-#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1u})
+#define VIEW(text) ((halo_string_view){(text), sizeof(text) - 1U})
 
 static uint64_t now_ns(void) {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    return (uint64_t)ts.tv_sec * 1000000000ULL + (uint64_t)ts.tv_nsec;
 }
 
 static int check(halo_status status, int line) {
     if (!halo_status_ok(status)) {
-        fprintf(stderr, "line %d: domain=%llu value=%d\n", line,
-                (unsigned long long)status.domain, (int)status.value);
+        fprintf(stderr, "line %d: domain=%llu value=%d\n", line, (unsigned long long)status.domain, (int)status.value);
         return 1;
     }
     return 0;
 }
 
 int main(int argc, char **argv) {
-    uint32_t iterations = 200000u;
+    uint32_t iterations = 200000U;
     if (argc > 1) {
         unsigned long value = 0;
         if (sscanf(argv[1], "%lu", &value) == 1 && value > 0) iterations = (uint32_t)value;
@@ -65,36 +64,34 @@ int main(int argc, char **argv) {
     args[1].kind = HALO_ARG_STRING;
     args[1].value.string_value = VIEW("value");
 
-    uint64_t const format_start = now_ns();
+    const uint64_t format_start = now_ns();
     uint32_t dropped = 0;
     for (uint32_t i = 0; i < iterations; ++i) {
-        if (!halo_status_ok(halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW("bench"),
-                                     VIEW("iteration {} {}"), args, 2))) {
+        if (!halo_status_ok(
+                halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW("bench"), VIEW("iteration {} {}"), args, 2))) {
             ++dropped;
         }
     }
     if (check(halo_runtime_flush_all(runtime, 5000), __LINE__)) return 6;
-    uint64_t const format_ns = now_ns() - format_start;
+    const uint64_t format_ns = now_ns() - format_start;
 
     if (check(halo_set_logger_level(runtime, logger_id, HALO_LEVEL_OFF), __LINE__)) return 7;
-    uint64_t const disabled_start = now_ns();
+    const uint64_t disabled_start = now_ns();
     for (uint32_t i = 0; i < iterations; ++i) {
-        if (!halo_status_ok(halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW("bench"),
-                                     VIEW("disabled {}"), args, 1))) {
+        if (!halo_status_ok(
+                halo_log(runtime, logger_id, HALO_LEVEL_INFO, VIEW("bench"), VIEW("disabled {}"), args, 1))) {
             return 8;
         }
     }
-    uint64_t const disabled_ns = now_ns() - disabled_start;
+    const uint64_t disabled_ns = now_ns() - disabled_start;
 
     if (check(halo_runtime_shutdown(runtime, 5000), __LINE__)) return 9;
     halo_runtime_destroy(runtime);
 
     printf("iterations: %u (queue_dropped=%u)\n", iterations, dropped);
-    printf("formatted+async_enqueue: %.1f ns/op (%.0f ops/s)\n",
-           (double)format_ns / (double)iterations,
-           (double)iterations * 1e9 / (double)format_ns);
-    printf("disabled_path: %.1f ns/op (%.0f ops/s)\n",
-           (double)disabled_ns / (double)iterations,
-           (double)iterations * 1e9 / (double)disabled_ns);
+    printf("formatted+async_enqueue: %.1f ns/op (%.0f ops/s)\n", (double)format_ns / (double)iterations,
+        (double)iterations * 1e9 / (double)format_ns);
+    printf("disabled_path: %.1f ns/op (%.0f ops/s)\n", (double)disabled_ns / (double)iterations,
+        (double)iterations * 1e9 / (double)disabled_ns);
     return 0;
 }

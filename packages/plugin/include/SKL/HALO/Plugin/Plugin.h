@@ -21,25 +21,25 @@
 
 #define HALO_PLUGIN_API_VERSION HALO_CAPI_ABI_VERSION
 
-#define HALO_PLUGIN_CAPABILITY_ID_LO UINT64_C(0xe85b4d5caa52418b)
-#define HALO_PLUGIN_CAPABILITY_ID_HI UINT64_C(0xe60f9c92f5cc6aec)
+#define HALO_PLUGIN_CAPABILITY_ID_LO UINT64_C(0XE85B4D5CAA52418B)
+#define HALO_PLUGIN_CAPABILITY_ID_HI UINT64_C(0XE60F9C92F5CC6AEC)
 
-#define HALO_PLUGIN_EXTENSION_KIND 0x48414c4fU /* "HALO" */
+#define HALO_PLUGIN_EXTENSION_KIND 0X48414C4FU /* "HALO" */
 
 #define HALO_PLUGIN_INIT_SYMBOL "halo_plugin_init"
 #define HALO_PLUGIN_RETIRE_SYMBOL "halo_plugin_retire"
 
 /* Declared logging modes; host policy remains authoritative. */
 typedef enum halo_plugin_mode {
-    HALO_PLUGIN_MODE_SELF_LOG = 1u << 0,
-    HALO_PLUGIN_MODE_HOST_LOGGER = 1u << 1,
-    HALO_PLUGIN_MODE_BRIDGE = 1u << 2,
-    HALO_PLUGIN_MODE_SINK = 1u << 3,
-    HALO_PLUGIN_MODE_FILTER = 1u << 4
+    HALO_PLUGIN_MODE_SELF_LOG = 1U << 0,
+    HALO_PLUGIN_MODE_HOST_LOGGER = 1U << 1,
+    HALO_PLUGIN_MODE_BRIDGE = 1U << 2,
+    HALO_PLUGIN_MODE_SINK = 1U << 3,
+    HALO_PLUGIN_MODE_FILTER = 1U << 4
 } halo_plugin_mode;
 
 typedef struct halo_plugin_extension {
-    uint32_t kind;       /* HALO_PLUGIN_EXTENSION_KIND */
+    uint32_t kind; /* HALO_PLUGIN_EXTENSION_KIND */
     uint32_t abi_version;
     uint32_t struct_size;
     uint32_t mode_flags; /* halo_plugin_mode bitmask */

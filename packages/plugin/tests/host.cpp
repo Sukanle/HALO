@@ -36,18 +36,16 @@ namespace {
 
 namespace fs = std::filesystem;
 
-halo_string_view view(std::string const &text) { return halo_string_view{text.data(), text.size()}; }
+halo_string_view view(const std::string &text) { return halo_string_view{text.data(), text.size()}; }
 
-std::string read_file(std::string const &path) {
+std::string read_file(const std::string &path) {
     std::ifstream input{path, std::ios::binary};
     std::ostringstream buffer;
     buffer << input.rdbuf();
     return buffer.str();
 }
 
-bool contains(std::string const &text, std::string_view needle) {
-    return text.find(needle) != std::string::npos;
-}
+bool contains(const std::string &text, std::string_view needle) { return text.find(needle) != std::string::npos; }
 
 fs::path executable_path() {
 #if defined(__APPLE__)
@@ -67,7 +65,9 @@ fs::path executable_path() {
         if (length < buffer.size()) break;
         buffer.resize(buffer.size() * 2);
     }
-    return fs::path{std::string{buffer.data(), length}};
+    return fs::path{
+        std::string{buffer.data(), length}
+    };
 #else
     std::error_code error;
     auto path = fs::read_symlink("/proc/self/exe", error);
@@ -79,16 +79,16 @@ std::string find_library(std::string_view name) {
     std::error_code error;
     fs::path directory = executable_path().parent_path();
 #if defined(_WIN32)
-    std::string const suffix = ".dll";
+    const std::string suffix = ".dll";
 #elif defined(__APPLE__)
-    std::string const suffix = ".dylib";
+    const std::string suffix = ".dylib";
 #else
-    std::string const suffix = ".so";
+    const std::string suffix = ".so";
 #endif
-    std::string const file = "lib" + std::string{name} + suffix;
-    std::string const plain = std::string{name} + suffix;
+    const std::string file = "lib" + std::string{name} + suffix;
+    const std::string plain = std::string{name} + suffix;
     for (int depth = 0; depth < 12 && !directory.empty(); ++depth) {
-        fs::path const candidates[] = {
+        const fs::path candidates[] = {
             directory / file,
             directory / plain,
             directory / "lib" / file,
@@ -96,7 +96,7 @@ std::string find_library(std::string_view name) {
             directory / "bin" / file,
             directory / "bin" / plain,
         };
-        for (auto const &candidate : candidates) {
+        for (const auto &candidate : candidates) {
             if (fs::exists(candidate, error)) return candidate.string();
         }
         auto parent = directory.parent_path();
@@ -120,12 +120,12 @@ struct RuntimeGuard {
     }
     ~RuntimeGuard() {
         if (runtime != nullptr) {
-            (void)halo_runtime_shutdown(runtime, 2000);
+            (void)halo_runtime_shutdown(runtime, 2'000);
             halo_runtime_destroy(runtime);
         }
     }
-    RuntimeGuard(RuntimeGuard const &) = delete;
-    RuntimeGuard &operator=(RuntimeGuard const &) = delete;
+    RuntimeGuard(const RuntimeGuard &) = delete;
+    RuntimeGuard &operator=(const RuntimeGuard &) = delete;
 };
 
 // Static plugin used to prove static and dynamic load paths share the same
@@ -141,8 +141,8 @@ halo_status static_plugin_init(const halo_host_api *api, uint64_t owner, uint32_
     sink.struct_size = sizeof(sink);
     sink.kind = HALO_SINK_FILE;
     sink.flags = HALO_SINK_FLAG_TRUNCATE;
-    std::string const sink_name = "static_file";
-    std::string const path = "/tmp/opencode/halo_plugin_static.log";
+    const std::string sink_name = "static_file";
+    const std::string path = "/tmp/opencode/halo_plugin_static.log";
     sink.name = view(sink_name);
     sink.path = view(path);
     sink.owner = owner;
@@ -152,7 +152,7 @@ halo_status static_plugin_init(const halo_host_api *api, uint64_t owner, uint32_
     if (!halo_status_ok(status)) return status;
 
     halo_string_view names[] = {view(sink_name)};
-    std::string const logger_name = "plugin.static";
+    const std::string logger_name = "plugin.static";
     halo_logger_desc logger{};
     logger.abi_version = HALO_CAPI_ABI_VERSION;
     logger.struct_size = sizeof(logger);
@@ -163,19 +163,17 @@ halo_status static_plugin_init(const halo_host_api *api, uint64_t owner, uint32_
     logger.owner = owner;
     status = api->register_logger(api->runtime, &logger, &g_static_logger);
     if (!halo_status_ok(status)) return status;
-    std::string const tags = "static";
-    std::string const msg = "static init";
+    const std::string tags = "static";
+    const std::string msg = "static init";
     return api->log(api->runtime, g_static_logger, HALO_LEVEL_INFO, view(tags), view(msg), nullptr, 0);
 }
 
 halo_logger_id static_logger_id() { return g_static_logger; }
 
-}  // namespace
+}   // namespace
 
 UTest case_dynamic_attach_retire{
-    "halo.plugin.dynamic.attach_retire",
-    tag{"[halo][plugin]"},
-    [] {
+    "halo.plugin.dynamic.attach_retire", tag{"[halo][plugin]"}, [] {
         std::remove("/tmp/opencode/halo_plugin_alpha.log");
         std::remove("/tmp/opencode/halo_plugin_beta.log");
 
@@ -203,77 +201,79 @@ UTest case_dynamic_attach_retire{
         auto *beta_logger_fn = reinterpret_cast<halo_logger_id (*)()>(beta->symbol("halo_plugin_beta_logger_id"));
         auto *beta_count_fn = reinterpret_cast<int (*)()>(beta->symbol("halo_plugin_beta_count"));
         auto *beta_filter_fn = reinterpret_cast<int (*)()>(beta->symbol("halo_plugin_beta_filter_count"));
-        expect(fatal(alpha_logger_fn != nullptr && beta_logger_fn != nullptr && beta_count_fn != nullptr &&
-                     beta_filter_fn != nullptr));
-        halo_logger_id const alpha_logger = alpha_logger_fn();
-        halo_logger_id const beta_logger = beta_logger_fn();
+        expect(fatal(alpha_logger_fn != nullptr
+                     && beta_logger_fn != nullptr
+                     && beta_count_fn != nullptr
+                     && beta_filter_fn != nullptr));
+        const halo_logger_id alpha_logger = alpha_logger_fn();
+        const halo_logger_id beta_logger = beta_logger_fn();
         expect(fatal(alpha_logger != 0 && beta_logger != 0));
 
-        std::string const tag_alpha = "alpha";
-        std::string const extra = "alpha extra";
-        expect(fatal(halo_status_ok(halo_log(guard.runtime, alpha_logger, HALO_LEVEL_INFO, view(tag_alpha), view(extra),
-                                             nullptr, 0))));
-        std::string const tag_beta = "beta";
-        std::string const beta_extra = "beta extra";
-        expect(fatal(halo_status_ok(halo_log(guard.runtime, beta_logger, HALO_LEVEL_INFO, view(tag_beta), view(beta_extra),
-                                             nullptr, 0))));
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        const std::string tag_alpha = "alpha";
+        const std::string extra = "alpha extra";
+        expect(fatal(halo_status_ok(
+            halo_log(guard.runtime, alpha_logger, HALO_LEVEL_INFO, view(tag_alpha), view(extra), nullptr, 0))));
+        const std::string tag_beta = "beta";
+        const std::string beta_extra = "beta extra";
+        expect(fatal(halo_status_ok(
+            halo_log(guard.runtime, beta_logger, HALO_LEVEL_INFO, view(tag_beta), view(beta_extra), nullptr, 0))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
 
         expect(fatal(contains(read_file("/tmp/opencode/halo_plugin_alpha.log"), "alpha init")));
         expect(fatal(contains(read_file("/tmp/opencode/halo_plugin_alpha.log"), "alpha extra")));
         expect(fatal(contains(read_file("/tmp/opencode/halo_plugin_beta.log"), "beta init")));
         expect(fatal(contains(read_file("/tmp/opencode/halo_plugin_beta.log"), "beta extra")));
-        int const count_before_retire = beta_count_fn();
+        const int count_before_retire = beta_count_fn();
         expect(fatal(count_before_retire >= 2));
         expect(fatal(beta_filter_fn() >= 2));
 
         // Duplicate registration against a plugin-owned logger returns conflict.
-        halo_string_view conflict_names[] = {{"alpha_file", 10}};
+        halo_string_view conflict_names[] = {
+            {"alpha_file", 10}
+        };
         halo_logger_desc conflict_logger{};
         conflict_logger.abi_version = HALO_CAPI_ABI_VERSION;
         conflict_logger.struct_size = sizeof(conflict_logger);
-        std::string const conflict_name = "plugin.alpha";
+        const std::string conflict_name = "plugin.alpha";
         conflict_logger.name = view(conflict_name);
         conflict_logger.sink_names = conflict_names;
         conflict_logger.sink_count = 1;
         conflict_logger.level = HALO_LEVEL_INFO;
         halo_logger_id duplicate_id = 0;
-        auto const duplicate = halo_register_logger(guard.runtime, &conflict_logger, &duplicate_id);
+        const auto duplicate = halo_register_logger(guard.runtime, &conflict_logger, &duplicate_id);
         expect(fatal(!halo_status_ok(duplicate)));
         expect(fatal(duplicate.domain == HALO_ERROR_DOMAIN_ID && duplicate.value == HALO_ERROR_CONFLICT));
 
         // Callback filter drops matching output; the callback count reflects it.
-        int const filters_before = beta_filter_fn();
-        std::string const blocked_tags = "beta";
-        std::string const blocked = "blocked sentence";
-        expect(fatal(halo_status_ok(halo_log(guard.runtime, beta_logger, HALO_LEVEL_INFO, view(blocked_tags),
-                                             view(blocked), nullptr, 0))));
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        const int filters_before = beta_filter_fn();
+        const std::string blocked_tags = "beta";
+        const std::string blocked = "blocked sentence";
+        expect(fatal(halo_status_ok(
+            halo_log(guard.runtime, beta_logger, HALO_LEVEL_INFO, view(blocked_tags), view(blocked), nullptr, 0))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
         expect(fatal(beta_count_fn() == count_before_retire));
         expect(fatal(beta_filter_fn() > filters_before));
         expect(fatal(!contains(read_file("/tmp/opencode/halo_plugin_beta.log"), "blocked sentence")));
 
         expect(fatal(host.retire("halo_beta").ok()));
         expect(fatal(!host.owner_of("halo_beta").has_value()));
-        auto stale = halo_log(guard.runtime, beta_logger, HALO_LEVEL_INFO, view(tag_beta), view(beta_extra), nullptr, 0);
+        auto stale =
+            halo_log(guard.runtime, beta_logger, HALO_LEVEL_INFO, view(tag_beta), view(beta_extra), nullptr, 0);
         expect(fatal(!halo_status_ok(stale)));
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
         expect(fatal(beta_count_fn() == count_before_retire));
         expect(fatal(host.attached().size() == 1));
 
-        auto const missing = host.retire("halo_beta");
+        const auto missing = host.retire("halo_beta");
         expect(fatal(!missing.ok()));
-        expect(fatal(missing.error().domain ==
-                     skl::halo::plugin::HaloPluginError_domain.descriptor.domain));
+        expect(fatal(missing.error().domain == skl::halo::plugin::HaloPluginError_domain.descriptor.domain));
 
         expect(fatal(host.retire("halo_alpha").ok()));
         expect(fatal(host.attached().empty()));
     }};
 
 UTest case_reconcile_reload{
-    "halo.plugin.reconcile.reload",
-    tag{"[halo][plugin]"},
-    [] {
+    "halo.plugin.reconcile.reload", tag{"[halo][plugin]"}, [] {
         std::remove("/tmp/opencode/halo_plugin_alpha.log");
         std::remove("/tmp/opencode/halo_plugin_alpha2.log");
 
@@ -287,31 +287,30 @@ UTest case_reconcile_reload{
         expect(fatal(first.load(request, {find_library("halo_plugin_a")}).ok()));
 
         skl::halo::plugin::Host host(guard.runtime);
-        auto const first_snapshot = first.snapshot();
+        const auto first_snapshot = first.snapshot();
         expect(fatal(host.attach_snapshot(first_snapshot).ok()));
-        auto const first_owner = host.owner_of("halo_alpha");
+        const auto first_owner = host.owner_of("halo_alpha");
         expect(fatal(first_owner.has_value()));
         auto old_alpha = first.node("halo_alpha");
         expect(fatal(old_alpha != nullptr));
         auto *logger_fn = reinterpret_cast<halo_logger_id (*)()>(old_alpha->symbol("halo_plugin_a_logger_id"));
         auto *retired_fn = reinterpret_cast<int (*)()>(old_alpha->symbol("halo_plugin_a_retired"));
         expect(fatal(logger_fn != nullptr && retired_fn != nullptr));
-        halo_logger_id const old_logger = logger_fn();
+        const halo_logger_id old_logger = logger_fn();
         expect(fatal(retired_fn() == 0));
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
         expect(fatal(contains(read_file("/tmp/opencode/halo_plugin_alpha.log"), "alpha init")));
 
         skl::abix::plugin::PluginGraph second;
         expect(fatal(second.load(request, {find_library("halo_plugin_a2")}).ok()));
-        auto const second_snapshot = second.snapshot();
+        const auto second_snapshot = second.snapshot();
 
         std::atomic<bool> stop_logging{false};
         std::jthread logging_thread([&] {
-            std::string const loop_tags = "loop";
-            std::string const loop_msg = "reload race";
+            const std::string loop_tags = "loop";
+            const std::string loop_msg = "reload race";
             while (!stop_logging.load(std::memory_order_acquire)) {
-                (void)halo_log(guard.runtime, old_logger, HALO_LEVEL_INFO, view(loop_tags), view(loop_msg),
-                               nullptr, 0);
+                (void)halo_log(guard.runtime, old_logger, HALO_LEVEL_INFO, view(loop_tags), view(loop_msg), nullptr, 0);
             }
         });
         std::this_thread::sleep_for(std::chrono::milliseconds{5});
@@ -319,26 +318,24 @@ UTest case_reconcile_reload{
         stop_logging.store(true, std::memory_order_release);
         logging_thread.join();
         expect(fatal(retired_fn() == 1));
-        auto const second_owner = host.owner_of("halo_alpha");
+        const auto second_owner = host.owner_of("halo_alpha");
         expect(fatal(second_owner.has_value()));
         expect(fatal(second_owner != first_owner));
 
-        std::string const tag = "reload";
-        std::string const stale_msg = "old logger";
-        auto const stale_status =
+        const std::string tag = "reload";
+        const std::string stale_msg = "old logger";
+        const auto stale_status =
             halo_log(guard.runtime, old_logger, HALO_LEVEL_INFO, view(tag), view(stale_msg), nullptr, 0);
         expect(fatal(!halo_status_ok(stale_status)));
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
         expect(fatal(contains(read_file("/tmp/opencode/halo_plugin_alpha2.log"), "alpha v2 init")));
         // A saved error identity remains safe to hold after the plugin retires.
         expect(fatal(stale_status.domain == HALO_ERROR_DOMAIN_ID && stale_status.value != 0));
     }};
 
 UTest case_abix_log_state_bridge{
-    "halo.plugin.abix_log_bridge",
-    tag{"[halo][plugin][bridge]"},
-    [] {
-        auto const log_path = std::string{"/tmp/opencode/halo_abix_bridge.log"};
+    "halo.plugin.abix_log_bridge", tag{"[halo][plugin][bridge]"}, [] {
+        const auto log_path = std::string{"/tmp/opencode/halo_abix_bridge.log"};
         std::remove(log_path.c_str());
         RuntimeGuard guard;
         expect(fatal(guard.runtime != nullptr));
@@ -355,7 +352,9 @@ UTest case_abix_log_state_bridge{
         halo_sink_id sink_id = 0;
         expect(fatal(halo_status_ok(halo_register_sink(guard.runtime, &sink, &sink_id))));
 
-        halo_string_view names[] = {{"abix_file", 9}};
+        halo_string_view names[] = {
+            {"abix_file", 9}
+        };
         halo_logger_desc logger{};
         logger.abi_version = HALO_CAPI_ABI_VERSION;
         logger.struct_size = sizeof(logger);
@@ -367,16 +366,16 @@ UTest case_abix_log_state_bridge{
         expect(fatal(halo_status_ok(halo_register_logger(guard.runtime, &logger, &logger_id))));
 
         skl::abix::utils::LogState state;
-        std::string const tags = "abix-tag";
-        auto const attached = skl::halo::plugin::attach_abix_log_state(
+        const std::string tags = "abix-tag";
+        const auto attached = skl::halo::plugin::attach_abix_log_state(
             state, guard.runtime, logger_id, tags, skl::abix::utils::LogLevel::WARN);
         expect(fatal(attached.ok()));
 
         skl::abix::utils::log(state, skl::abix::utils::LogLevel::INFO, "filtered %d", 1);
         skl::abix::utils::log(state, skl::abix::utils::LogLevel::ERROR, "abix error %d", 42);
-        std::string const long_message(1200, 'x');
+        const std::string long_message(1'200, 'x');
         skl::abix::utils::log(state, skl::abix::utils::LogLevel::ERROR, "%s", long_message.c_str());
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
 
         auto text = read_file(log_path);
         expect(fatal(contains(text, "abix error 42")));
@@ -385,37 +384,34 @@ UTest case_abix_log_state_bridge{
 
         expect(fatal(skl::halo::plugin::detach_abix_log_state(state).ok()));
         skl::abix::utils::log(state, skl::abix::utils::LogLevel::ERROR, "after detach %d", 7);
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
         expect(fatal(!contains(read_file(log_path), "after detach")));
 
-        auto const second_detach = skl::halo::plugin::detach_abix_log_state(state);
+        const auto second_detach = skl::halo::plugin::detach_abix_log_state(state);
         expect(fatal(!second_detach.ok()));
-        expect(fatal(second_detach.error().domain ==
-                     skl::halo::plugin::HaloPluginError_domain.descriptor.domain));
+        expect(fatal(second_detach.error().domain == skl::halo::plugin::HaloPluginError_domain.descriptor.domain));
 
         // The explicit default state overload is also wired (per-DSO state is the caller's choice).
         expect(fatal(skl::halo::plugin::attach_default_abix_log_state(
-                         guard.runtime, logger_id, tags, skl::abix::utils::LogLevel::ERROR)
-                         .ok()));
+            guard.runtime, logger_id, tags, skl::abix::utils::LogLevel::ERROR)
+                .ok()));
         skl::abix::utils::log(skl::abix::utils::LogLevel::ERROR, "default state %d", 8);
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
         expect(fatal(contains(read_file(log_path), "default state 8")));
         expect(fatal(skl::halo::plugin::detach_default_abix_log_state().ok()));
     }};
 
 UTest case_static_plugin{
-    "halo.plugin.static",
-    tag{"[halo][plugin]"},
-    [] {
+    "halo.plugin.static", tag{"[halo][plugin]"}, [] {
         std::remove("/tmp/opencode/halo_plugin_static.log");
         RuntimeGuard guard;
         expect(fatal(guard.runtime != nullptr));
         expect(fatal(halo_status_ok(halo_runtime_start(guard.runtime))));
 
-        static abix_plugin_capability const capabilities[] = {
+        static const abix_plugin_capability capabilities[] = {
             {HALO_PLUGIN_CAPABILITY_ID_LO, HALO_PLUGIN_CAPABILITY_ID_HI, HALO_PLUGIN_API_VERSION, 0},
         };
-        static abix_plugin_manifest const manifest{
+        static const abix_plugin_manifest manifest{
             ABIX_PLUGIN_MANIFEST_VERSION,
             0,
             "halo_static",
@@ -428,11 +424,10 @@ UTest case_static_plugin{
             0,
             0,
         };
-        static skl::abix::plugin::StaticSymbol const symbols[] = {
+        static const skl::abix::plugin::StaticSymbol symbols[] = {
             {"halo_plugin_init", reinterpret_cast<std::uintptr_t>(&static_plugin_init)},
         };
-        static skl::abix::plugin::StaticModule const module{
-            "halo_static", nullptr, nullptr, symbols, 1};
+        static const skl::abix::plugin::StaticModule module{"halo_static", nullptr, nullptr, symbols, 1};
         auto state = std::make_shared<skl::abix::plugin::GraphNodeState>();
         state->name = "halo_static";
         state->manifest = &manifest;
@@ -440,15 +435,15 @@ UTest case_static_plugin{
         state->generation = 1;
 
         skl::halo::plugin::Host host(guard.runtime);
-        auto const status = host.attach(state);
+        const auto status = host.attach(state);
         expect(fatal(status.ok()));
         expect(fatal(host.owner_of("halo_static").has_value()));
-        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2000))));
+        expect(fatal(halo_status_ok(halo_runtime_flush_all(guard.runtime, 2'000))));
         expect(fatal(contains(read_file("/tmp/opencode/halo_plugin_static.log"), "static init")));
 
         expect(fatal(host.retire("halo_static").ok()));
-        std::string const tag = "static";
-        std::string const msg = "after retire";
+        const std::string tag = "static";
+        const std::string msg = "after retire";
         expect(fatal(!halo_status_ok(
             halo_log(guard.runtime, static_logger_id(), HALO_LEVEL_INFO, view(tag), view(msg), nullptr, 0))));
     }};
