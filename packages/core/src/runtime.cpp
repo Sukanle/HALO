@@ -341,6 +341,7 @@ public:
             std::lock_guard<std::mutex> lock{mutex_};
             if (rate == 0) {
                 buckets_.erase(owner);
+                configured_.store(buckets_.size(), std::memory_order_release);
                 return;
             }
             auto effective_burst = burst == 0 ? rate : burst;
@@ -351,11 +352,15 @@ public:
             bucket.rate = rate;
             bucket.burst = effective_burst;
             buckets_[owner] = bucket;
+            configured_.store(buckets_.size(), std::memory_order_release);
         } catch (...) {
         }
     }
 
     [[nodiscard]] bool consume(std::uint64_t owner) noexcept {
+        // No owner quota configured: avoid taking the quota lock and hashing
+        // the owner on every log call.
+        if (configured_.load(std::memory_order_acquire) == 0) return true;
         try {
             std::lock_guard<std::mutex> lock{mutex_};
             auto it = buckets_.find(owner);
@@ -381,6 +386,7 @@ public:
 private:
     std::mutex mutex_;
     std::unordered_map<std::uint64_t, Bucket> buckets_;
+    std::atomic<std::size_t> configured_{0};
 };
 
 class EmergencyLane {
@@ -537,6 +543,17 @@ struct LoggerControl {
     [[nodiscard]] std::shared_ptr<Binding> load_binding() const noexcept {
         try {
             std::lock_guard<std::mutex> lock{binding_mutex};
+            return binding;
+        } catch (...) {
+            return {};
+        }
+    }
+
+    [[nodiscard]] std::shared_ptr<Binding> load_binding_for_pin(void *&logger) const noexcept {
+        try {
+            std::lock_guard<std::mutex> lock{binding_mutex};
+            if (!binding || binding->logger == nullptr) return {};
+            logger = binding->logger;
             return binding;
         } catch (...) {
             return {};
@@ -1498,19 +1515,19 @@ struct Runtime::Impl {
 
 bool Logger::valid() const noexcept {
     if (!state_) return false;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
+    auto *control = static_cast<LoggerControl *>(state_.get());
     return control != nullptr && control->active.load(std::memory_order_acquire);
 }
 
 LoggerId Logger::id() const noexcept {
     if (!state_) return 0;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
+    auto *control = static_cast<LoggerControl *>(state_.get());
     return control != nullptr ? control->id : 0;
 }
 
 bool Logger::should_log(Level level) const noexcept {
     if (!state_) return false;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
+    auto *control = static_cast<LoggerControl *>(state_.get());
     if (!control || !control->active.load(std::memory_order_acquire)) return false;
     if (!control->runtime_running || !control->runtime_running->load(std::memory_order_acquire)) return false;
     if (!is_event_level(level)) return false;
@@ -1520,7 +1537,7 @@ bool Logger::should_log(Level level) const noexcept {
 
 bool Logger::consume_quota() const noexcept {
     if (!state_) return true;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
+    auto *control = static_cast<LoggerControl *>(state_.get());
     if (!control || !control->quota_state) return true;
     return control->quota_state->consume(control->owner);
 }
@@ -1528,50 +1545,51 @@ bool Logger::consume_quota() const noexcept {
 NativeLoggerPin Logger::pin() const noexcept {
     NativeLoggerPin result;
     if (!state_) return result;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
+    auto *control = static_cast<LoggerControl *>(state_.get());
     if (!control || !control->active.load(std::memory_order_acquire)) return result;
     if (control->rebuilding.load(std::memory_order_acquire)) return result;
-    auto const binding = control->load_binding();
-    if (!binding || binding->logger == nullptr) return result;
-    result.logger_ = binding->logger;
-    result.keepalive_ = binding;
+    void *native_logger = nullptr;
+    auto keepalive = control->load_binding_for_pin(native_logger);
+    if (!keepalive || native_logger == nullptr) return result;
+    result.logger_ = native_logger;
+    result.keepalive_ = std::move(keepalive);
     return result;
 }
 
 void Logger::record_result(bool queued) const noexcept {
     if (!state_) return;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
+    auto *control = static_cast<LoggerControl *>(state_.get());
     if (!control) return;
     if (queued) {
-        ++control->metrics->accepted;
+        control->metrics->accepted.fetch_add(1, std::memory_order_relaxed);
     } else {
-        ++control->metrics->dropped;
+        control->metrics->dropped.fetch_add(1, std::memory_order_relaxed);
     }
 }
 
 void Logger::record_filtered() const noexcept {
     if (!state_) return;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
-    if (control) ++control->metrics->filtered;
+    auto *control = static_cast<LoggerControl *>(state_.get());
+    if (control) control->metrics->filtered.fetch_add(1, std::memory_order_relaxed);
 }
 
 void Logger::record_drop() const noexcept {
     if (!state_) return;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
-    if (control) ++control->metrics->dropped;
+    auto *control = static_cast<LoggerControl *>(state_.get());
+    if (control) control->metrics->dropped.fetch_add(1, std::memory_order_relaxed);
 }
 
 void Logger::record_quota_drop() const noexcept {
     if (!state_) return;
-    auto const control = std::static_pointer_cast<LoggerControl>(state_);
-    if (control) ++control->metrics->quota_dropped;
+    auto *control = static_cast<LoggerControl *>(state_.get());
+    if (control) control->metrics->quota_dropped.fetch_add(1, std::memory_order_relaxed);
 }
 
 Status Logger::log_runtime(Level level, std::string_view tags, std::string_view format,
                            std::span<const LogArg> args) const noexcept {
     try {
         if (!state_) return halo_error(HaloError::invalid_handle);
-        auto const control = std::static_pointer_cast<LoggerControl>(state_);
+        auto *control = static_cast<LoggerControl *>(state_.get());
         if (!control) return halo_error(HaloError::invalid_handle);
         if (!control->active.load(std::memory_order_acquire)) return halo_error(HaloError::stale_generation);
         if (!control->runtime_running || !control->runtime_running->load(std::memory_order_acquire)) {
@@ -1708,7 +1726,7 @@ Status Logger::log_runtime(Level level, std::string_view tags, std::string_view 
 bool Logger::emit_critical(std::string_view tags, std::string_view message) const noexcept {
     try {
         if (!state_) return false;
-        auto const control = std::static_pointer_cast<LoggerControl>(state_);
+        auto *control = static_cast<LoggerControl *>(state_.get());
         if (!control || !control->active.load(std::memory_order_acquire)) return false;
         if (!control->runtime_running || !control->runtime_running->load(std::memory_order_acquire)) return false;
         if (!control->emergency) return false;
