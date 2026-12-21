@@ -16,7 +16,7 @@ c_standard = "c23"
 
 [dependencies]
 skl.halo.capi = { path = "../capi" }
-skl.abix.plugin = "0.7.1"
+skl.abix.plugin = { version = "0.7.1", linkage = "shared" }
 skl.abix.utils = "0.7.1"
 'skl.halo' = { path = "../core" }
 

@@ -11,7 +11,7 @@ include_dirs = ["../../capi/include", "../../plugin/include"]
 c_standard = "c23"
 
 [dependencies]
-skl.abix.plugin = "0.7.1"
+skl.abix.plugin = { version = "0.7.1", linkage = "shared" }
 
 [targets.halo_plugin_b]
 kind = "shared"
